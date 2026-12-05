@@ -1,0 +1,112 @@
+<Page
+    x:Class="VkDriver.App.Views.DeviceSelectionPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto"
+                  HorizontalScrollBarVisibility="Disabled"
+                  HorizontalContentAlignment="Center">
+        <Grid MinHeight="650" MaxWidth="1120" Margin="32" HorizontalAlignment="Center">
+            <StackPanel Width="936"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Spacing="24">
+                <StackPanel Spacing="8" HorizontalAlignment="Center">
+                    <TextBlock Text="选择设备" Style="{StaticResource VkPageTitle}"
+                               HorizontalAlignment="Center" />
+                    <TextBlock Text="选择要配置的设备"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                               HorizontalAlignment="Center" />
+                </StackPanel>
+
+                <ProgressRing x:Name="ScanProgress" Width="24" Height="24"
+                              IsActive="True" HorizontalAlignment="Center" />
+
+                <StackPanel x:Name="DeviceCardsPanel"
+                            Orientation="Horizontal"
+                            Spacing="18"
+                            HorizontalAlignment="Center">
+                    <Button x:Name="M5ProButton"
+                            Width="300"
+                            Height="330" Padding="0"
+                            HorizontalContentAlignment="Stretch"
+                            VerticalContentAlignment="Stretch"
+                            CornerRadius="8"
+                            Tag="m5pro"
+                            Click="ChooseDevice_Click">
+                        <Grid Padding="20">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <Image Source="ms-appx:///Assets/M5Pro.png"
+                                   Stretch="Uniform" MaxHeight="210" />
+                            <TextBlock Grid.Row="1" Text="M5 Pro"
+                                       FontSize="22" FontWeight="SemiBold"
+                                       HorizontalAlignment="Center" />
+                            <TextBlock x:Name="M5ProStatus" Grid.Row="2"
+                                       Text="正在检测"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                       HorizontalAlignment="Center" />
+                        </Grid>
+                    </Button>
+
+                    <Button x:Name="Mag75Button"
+                            Width="300"
+                            Height="330" Padding="0"
+                            HorizontalContentAlignment="Stretch"
+                            VerticalContentAlignment="Stretch"
+                            CornerRadius="8"
+                            Tag="mag75max"
+                            Click="ChooseDevice_Click">
+                        <Grid Padding="20">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <Image Source="ms-appx:///Assets/Mag75Max.png"
+                                   Stretch="Uniform" MaxHeight="210" />
+                            <TextBlock Grid.Row="1" Text="MAG75 Max"
+                                       FontSize="22" FontWeight="SemiBold"
+                                       HorizontalAlignment="Center" />
+                            <TextBlock x:Name="Mag75Status" Grid.Row="2"
+                                       Text="正在检测"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                       HorizontalAlignment="Center" />
+                        </Grid>
+                    </Button>
+
+                    <Button x:Name="M2ProButton"
+                            Width="300"
+                            Height="330" Padding="0"
+                            HorizontalContentAlignment="Stretch"
+                            VerticalContentAlignment="Stretch"
+                            CornerRadius="8"
+                            Tag="m2pro"
+                            Click="ChooseDevice_Click">
+                        <Grid Padding="20">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <Image Source="ms-appx:///Assets/M2Pro.png"
+                                   Stretch="Uniform" MaxHeight="210" />
+                            <TextBlock Grid.Row="1" Text="M2 Pro"
+                                       FontSize="22" FontWeight="SemiBold"
+                                       HorizontalAlignment="Center" />
+                            <TextBlock x:Name="M2ProStatus" Grid.Row="2"
+                                       Text="正在检测"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                       HorizontalAlignment="Center" />
+                        </Grid>
+                    </Button>
+                </StackPanel>
+
+                <InfoBar x:Name="StatusBar" IsOpen="False" IsClosable="True"
+                         MaxWidth="720" HorizontalAlignment="Stretch" />
+            </StackPanel>
+        </Grid>
+    </ScrollViewer>
+</Page>

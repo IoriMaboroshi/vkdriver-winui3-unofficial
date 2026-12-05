@@ -1,0 +1,53 @@
+<Application
+    x:Class="VkDriver.App.App"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <!-- Single brand accent; everything else comes from Fluent theme resources. -->
+            <Color x:Key="VkAccent">#00A4EF</Color>
+            <SolidColorBrush x:Key="VkAccentBrush" Color="{StaticResource VkAccent}" />
+
+            <x:Double x:Key="VkPageMaxWidth">1100</x:Double>
+            <Thickness x:Key="VkPageMargin">36,24,36,24</Thickness>
+
+            <Style x:Key="VkPageTitle" TargetType="TextBlock" BasedOn="{StaticResource TitleTextBlockStyle}" />
+            <Style x:Key="VkSectionHeader" TargetType="TextBlock" BasedOn="{StaticResource BodyStrongTextBlockStyle}">
+                <Setter Property="Margin" Value="0,0,0,12" />
+            </Style>
+            <Style x:Key="VkCard" TargetType="Border">
+                <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="8" />
+                <Setter Property="Padding" Value="16" />
+            </Style>
+            <Style x:Key="VkChip" TargetType="Border">
+                <Setter Property="Background" Value="{ThemeResource ControlFillColorSecondaryBrush}" />
+                <Setter Property="CornerRadius" Value="12" />
+                <Setter Property="Padding" Value="8,2" />
+            </Style>
+            <Style x:Key="VkChipText" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}" />
+
+            <!-- Custom segmented control (replaces CommunityToolkit Segmented) -->
+            <Style x:Key="VkSeg" TargetType="Border">
+                <Setter Property="Background" Value="{ThemeResource ControlFillColorSecondaryBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource ControlStrokeColorDefaultBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="6" />
+                <Setter Property="Padding" Value="2" />
+            </Style>
+            <Style x:Key="VkSegItem" TargetType="Border">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="CornerRadius" Value="4" />
+                <Setter Property="Padding" Value="14,6" />
+                <Setter Property="MinHeight" Value="32" />
+                <Setter Property="Margin" Value="0,0,2,0" />
+            </Style>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

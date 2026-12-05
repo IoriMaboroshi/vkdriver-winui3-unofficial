@@ -1,0 +1,80 @@
+<Page
+    x:Class="VkDriver.App.Views.DpiPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:CommunityToolkit.WinUI.Controls">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel MaxWidth="{StaticResource VkPageMaxWidth}" Margin="{StaticResource VkPageMargin}" Spacing="16">
+            <TextBlock Text="DPI" Style="{StaticResource VkPageTitle}" />
+
+            <InfoBar x:Name="StatusBar" IsOpen="False" IsClosable="True" />
+
+            <Border Style="{StaticResource VkCard}">
+                <StackPanel Spacing="12">
+                    <TextBlock Text="档位" Style="{StaticResource VkSectionHeader}" />
+                    <ItemsControl x:Name="SlotStrip">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" Spacing="8" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource VkCard}">
+                <Grid ColumnSpacing="24" RowSpacing="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="10">
+                        <TextBlock x:Name="SlotTitle" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <Border x:Name="SlotBadge" Background="{StaticResource VkAccentBrush}" CornerRadius="4" Padding="8,2" Visibility="Collapsed">
+                            <TextBlock Text="当前" FontSize="11" Foreground="White" />
+                        </Border>
+                    </StackPanel>
+                    <Grid Grid.Row="1" ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="DPI" Style="{StaticResource BodyTextBlockStyle}" VerticalAlignment="Center" />
+                        <Slider x:Name="DpiSlider" Grid.Column="1" Minimum="50" Maximum="26000" StepFrequency="50" ValueChanged="DpiSlider_ValueChanged" />
+                        <TextBox x:Name="DpiBox" Grid.Column="2" Width="100" TextAlignment="Center"
+                                 TextChanged="DpiBox_TextChanged" KeyDown="DpiBox_KeyDown"
+                                 GotFocus="DpiBox_GotFocus" LostFocus="DpiBox_LostFocus" />
+                    </Grid>
+                    <StackPanel Grid.Row="2" Spacing="8">
+                        <TextBlock Text="颜色标识（鼠标底部 LED）" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <StackPanel x:Name="Swatches" Orientation="Horizontal" Spacing="8" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Grid.Row="1" Grid.RowSpan="2"
+                                Spacing="8" VerticalAlignment="Top">
+                        <Button x:Name="ApplyButton" Content="应用到档位" Style="{StaticResource AccentButtonStyle}" Click="Apply_Click" HorizontalAlignment="Stretch" />
+                        <Button x:Name="SetCurrent" Content="设为当前档位" Click="SetCurrent_Click" HorizontalAlignment="Stretch" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <Border Style="{StaticResource VkCard}">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="全部档位" Style="{StaticResource VkSectionHeader}" />
+                    <ItemsControl x:Name="SlotSummary">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" Spacing="14" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

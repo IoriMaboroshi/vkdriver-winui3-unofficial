@@ -1,0 +1,465 @@
+<Page
+    x:Class="VkDriver.App.Views.ScreenPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:seg="using:VkDriver.App.Controls">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel MaxWidth="{StaticResource VkPageMaxWidth}" Margin="{StaticResource VkPageMargin}" Spacing="16">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                    <TextBlock x:Name="PageTitle" Text="屏幕" Style="{StaticResource VkPageTitle}" />
+                    <Border Style="{StaticResource VkChip}" VerticalAlignment="Center" Margin="0,4,0,0">
+                        <TextBlock x:Name="CapsText" Style="{StaticResource VkChipText}" />
+                    </Border>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <Button x:Name="SyncClockButton" Content="同步时间" Click="SyncClockOnly_Click" />
+                    <Button x:Name="SwitchScreenButton" Content="屏幕切换" Click="SwitchScreen_Click" />
+                    <Button x:Name="ApplyReceiverButton" Content="写入接收器" Style="{StaticResource AccentButtonStyle}"
+                            Click="ApplyToReceiver_Click" />
+                </StackPanel>
+            </Grid>
+
+            <InfoBar x:Name="WarnBar" IsOpen="False" IsClosable="True" />
+
+            <Border x:Name="AutoSyncClockCard" Style="{StaticResource VkCard}">
+                <Grid ColumnSpacing="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Spacing="3" VerticalAlignment="Center">
+                        <ToggleSwitch x:Name="AutoSyncClockToggle"
+                                      Header="自动同步时钟"
+                                      Toggled="AutoSyncClockToggle_Toggled" />
+                        <TextBlock x:Name="AutoSyncStatusText"
+                                   Text="正在读取同步状态…"
+                                   TextWrapping="Wrap"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1"
+                                Orientation="Horizontal"
+                                Spacing="8"
+                                VerticalAlignment="Center">
+                        <NumberBox x:Name="AutoSyncIntervalBox"
+                                   Header="同步间隔"
+                                   Width="150"
+                                   Minimum="1"
+                                   Maximum="1440"
+                                   SmallChange="1"
+                                   SpinButtonPlacementMode="Compact"
+                                   ValueChanged="AutoSyncIntervalBox_ValueChanged"
+                                   Value="30" />
+                        <TextBlock Text="分钟"
+                                   VerticalAlignment="Bottom"
+                                   Margin="0,0,0,7" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <Grid x:Name="M2ProScreenWorkspace" ColumnSpacing="16" Visibility="Collapsed">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="220" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="250" />
+                </Grid.ColumnDefinitions>
+
+                <Border Style="{StaticResource VkCard}">
+                    <Grid RowSpacing="10">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Grid>
+                            <TextBlock Text="帧列表" Style="{StaticResource VkSectionHeader}" Margin="0" />
+                            <TextBlock x:Name="M2ProFrameCountText" Text="0 帧"
+                                       HorizontalAlignment="Right"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </Grid>
+                        <ListView x:Name="M2ProFrameList" Grid.Row="1"
+                                  SelectionMode="Single"
+                                  SelectionChanged="M2ProFrameList_SelectionChanged" />
+                    </Grid>
+                </Border>
+
+                <Border Grid.Column="1" Style="{StaticResource VkCard}">
+                    <StackPanel Spacing="12" HorizontalAlignment="Center">
+                        <TextBlock Text="图片预览" Style="{StaticResource VkSectionHeader}" />
+                        <Border Background="Black" Padding="10" CornerRadius="8"
+                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                BorderThickness="1">
+                            <Image x:Name="M2ProPreviewImage" Width="384" Height="384" Stretch="Uniform" />
+                        </Border>
+                        <TextBlock x:Name="M2ProFrameInfo"
+                                   HorizontalAlignment="Center"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Column="2" Style="{StaticResource VkCard}">
+                    <StackPanel Spacing="10">
+                        <TextBlock Text="帧操作" Style="{StaticResource VkSectionHeader}" />
+                        <Button Content="新建空白帧" HorizontalAlignment="Stretch" Click="M2ProNewFrame_Click" />
+                        <Button Content="导入图片" HorizontalAlignment="Stretch" Click="M2ProImportImage_Click" />
+                        <Button Content="导入 GIF" HorizontalAlignment="Stretch" Click="M2ProImportGif_Click" />
+                        <Button Content="恢复原厂动画" HorizontalAlignment="Stretch" Click="M2ProRestoreClock_Click" />
+                        <Button Content="删除当前帧" HorizontalAlignment="Stretch" Click="M2ProDeleteFrame_Click" />
+                        <NumberBox x:Name="M2ProPlaybackDelayBox"
+                                   Header="播放时间（ms）"
+                                   Minimum="10" Maximum="255"
+                                   SmallChange="10"
+                                   SpinButtonPlacementMode="Compact"
+                                   Value="100" />
+                        <TextBlock Text="每帧播放时间，范围 10–255 ms。"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                   TextWrapping="Wrap" />
+                        <Button x:Name="M2ProWriteButton" Content="写入接收器"
+                                Style="{StaticResource AccentButtonStyle}"
+                                HorizontalAlignment="Stretch"
+                                Click="M2ProWrite_Click" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <Grid x:Name="GenericScreenWorkspace" ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="430" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <Border Style="{StaticResource VkCard}" VerticalAlignment="Top" Padding="18">
+                    <StackPanel Spacing="14">
+                        <Border Background="#070B10" CornerRadius="8" Padding="12">
+                            <Viewbox Stretch="Uniform" MaxHeight="320">
+                                <Grid x:Name="ScreenPreviewHost" Width="160" Height="80" Background="Black">
+                                    <Image x:Name="ScreenPreviewImage" Stretch="Fill" />
+                                    <Canvas x:Name="EditorCanvas"
+                                            Background="Transparent"
+                                            PointerMoved="EditorCanvas_PointerMoved"
+                                            PointerReleased="EditorCanvas_PointerReleased"
+                                            PointerCanceled="EditorCanvas_PointerReleased" />
+                                </Grid>
+                            </Viewbox>
+                        </Border>
+
+                        <Grid>
+                            <TextBlock x:Name="ScreenMeta" VerticalAlignment="Center"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <ToggleSwitch x:Name="LiveSync" HorizontalAlignment="Right"
+                                          Header="实时同步" IsOn="True" />
+                        </Grid>
+
+                        <Border x:Name="DesignSummaryCard" Padding="12" CornerRadius="7"
+                                Background="{ThemeResource ControlFillColorSecondaryBrush}">
+                            <StackPanel Spacing="4">
+                                <TextBlock x:Name="DesignSummary" FontWeight="SemiBold" />
+                                <TextBlock x:Name="DesignSubSummary" FontSize="12"
+                                           TextWrapping="Wrap"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            </StackPanel>
+                        </Border>
+
+                        <Button Content="立即刷新预览" HorizontalAlignment="Stretch"
+                                Click="RefreshPreview_Click" />
+                    </StackPanel>
+                </Border>
+
+                <StackPanel Grid.Column="1" Spacing="14">
+                    <Border Style="{StaticResource VkCard}">
+                        <StackPanel Spacing="10">
+                            <TextBlock Text="显示模式" Style="{StaticResource VkSectionHeader}" />
+                            <seg:Segmented x:Name="ModeSegment" SelectionChanged="ModeSegment_SelectionChanged" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border x:Name="DesignCard" Style="{StaticResource VkCard}">
+                        <StackPanel Spacing="14">
+                            <TextBlock Text="画面风格" Style="{StaticResource VkSectionHeader}" />
+
+                            <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="96" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="布局模板" VerticalAlignment="Center"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <seg:Segmented x:Name="TemplateSegment" Grid.Column="1"
+                                               SelectionChanged="TemplateSegment_SelectionChanged" />
+                            </Grid>
+
+                            <StackPanel x:Name="FreeCanvasTools" Spacing="8" Visibility="Collapsed">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <ComboBox x:Name="WidgetTypeBox" MinWidth="150" />
+                                    <Button Click="AddWidget_Click" Padding="8"
+                                            ToolTipService.ToolTip="添加控件">
+                                        <FontIcon Glyph="&#xE710;" />
+                                    </Button>
+                                    <Button Click="DeleteWidget_Click" Padding="8"
+                                            ToolTipService.ToolTip="删除选中控件">
+                                        <FontIcon Glyph="&#xE74D;" />
+                                    </Button>
+                                    <Button Click="ResetWidgets_Click" Padding="8"
+                                            ToolTipService.ToolTip="恢复默认布局">
+                                        <FontIcon Glyph="&#xE72C;" />
+                                    </Button>
+                                </StackPanel>
+                                <ToggleSwitch x:Name="WidgetGuidesToggle" Header="编辑辅助"
+                                              IsOn="True" Toggled="WidgetGuides_Toggled" />
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="96" />
+                                        <ColumnDefinition Width="96" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="SelectedWidgetText" VerticalAlignment="Center"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    <NumberBox x:Name="WidgetWidthBox" Grid.Column="1"
+                                               Header="宽" SpinButtonPlacementMode="Compact"
+                                               ValueChanged="WidgetSize_ValueChanged" />
+                                    <NumberBox x:Name="WidgetHeightBox" Grid.Column="2"
+                                               Header="高" SpinButtonPlacementMode="Compact"
+                                               ValueChanged="WidgetSize_ValueChanged" />
+                                </Grid>
+                                <TextBox x:Name="WidgetTextBox" PlaceholderText="控件文字"
+                                         TextChanged="WidgetText_TextChanged" />
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <ComboBox x:Name="WidgetFontBox" Header="字体"
+                                              SelectionChanged="WidgetFont_SelectionChanged" />
+                                    <seg:Segmented x:Name="WidgetAlignSegment" Grid.Column="1"
+                                                   SelectionChanged="WidgetAlign_SelectionChanged" />
+                                </Grid>
+                                <Grid x:Name="WidgetDateFormatPanel" ColumnSpacing="8" Visibility="Collapsed">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="日期格式" VerticalAlignment="Center"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    <ComboBox x:Name="WidgetDateFormatBox" Grid.Column="1"
+                                              HorizontalAlignment="Stretch"
+                                              SelectionChanged="WidgetDateFormat_SelectionChanged">
+                                        <ComboBoxItem Content="MM-dd" />
+                                        <ComboBoxItem Content="MM/dd" />
+                                        <ComboBoxItem Content="M月d日" />
+                                    </ComboBox>
+                                </Grid>
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Spacing="4">
+                                        <TextBlock Text="文字色" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <StackPanel x:Name="WidgetTextSwatches" Orientation="Horizontal" Spacing="5" />
+                                            <TextBox x:Name="WidgetTextColorBox" Width="92" PlaceholderText="默认"
+                                                     LostFocus="WidgetColorHex_LostFocus" KeyDown="WidgetColorHex_KeyDown"
+                                                     Tag="Text" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                    <StackPanel x:Name="WidgetAccentColorPanel" Grid.Column="1" Spacing="4">
+                                        <TextBlock Text="强调色" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <StackPanel x:Name="WidgetAccentSwatches" Orientation="Horizontal" Spacing="5" />
+                                            <TextBox x:Name="WidgetAccentColorBox" Width="92" PlaceholderText="默认"
+                                                     LostFocus="WidgetColorHex_LostFocus" KeyDown="WidgetColorHex_KeyDown"
+                                                     Tag="Accent" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Grid>
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Slider x:Name="WidgetTextScaleSlider" Header="字号"
+                                            Minimum="0.6" Maximum="1.8" StepFrequency="0.05"
+                                            ValueChanged="WidgetTextScale_ValueChanged" />
+                                    <ToggleSwitch x:Name="WidgetBackdropToggle" Grid.Column="1"
+                                                  Header="底色"
+                                                  Toggled="WidgetBackdrop_Toggled" />
+                                </Grid>
+                                <Grid x:Name="WidgetBackdropColorPanel" ColumnSpacing="8" Visibility="Collapsed">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="92" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="底色颜色" VerticalAlignment="Center"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    <StackPanel x:Name="WidgetBackdropSwatches" Grid.Column="1"
+                                                Orientation="Horizontal" Spacing="6" />
+                                    <TextBox x:Name="WidgetBackdropColorBox" Grid.Column="2"
+                                             LostFocus="WidgetColorHex_LostFocus" KeyDown="WidgetColorHex_KeyDown"
+                                             Tag="Backdrop" />
+                                </Grid>
+                            </StackPanel>
+
+                            <Border Height="1" Background="{ThemeResource CardStrokeColorDefaultBrush}" />
+                            <TextBlock Text="整体控制" Style="{StaticResource VkSectionHeader}" />
+
+                            <Grid x:Name="GlobalBackgroundRow" ColumnSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="96" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="背景样式" VerticalAlignment="Center"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <seg:Segmented x:Name="BackgroundSegment" Grid.Column="1"
+                                               SelectionChanged="BackgroundSegment_SelectionChanged" />
+                            </Grid>
+
+                            <Grid x:Name="GlobalAlignmentRow" ColumnSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="96" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="对齐" VerticalAlignment="Center"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <seg:Segmented x:Name="AlignmentSegment" Grid.Column="1"
+                                               SelectionChanged="AlignmentSegment_SelectionChanged" />
+                            </Grid>
+
+                            <Grid x:Name="GlobalTimeScaleRow" ColumnSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="96" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="时间字号" VerticalAlignment="Center"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <Slider x:Name="TimeScaleSlider" Grid.Column="1"
+                                        Maximum="1.3" StepFrequency="0.05"
+                                        ValueChanged="TimeScaleSlider_ValueChanged" />
+                            </Grid>
+
+                            <Grid x:Name="GlobalDateFormatRow" ColumnSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="96" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="日期格式" VerticalAlignment="Center"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <ComboBox x:Name="DateFormatBox" Grid.Column="1" MinWidth="150"
+                                          HorizontalAlignment="Left"
+                                          SelectionChanged="DateFormatBox_SelectionChanged">
+                                    <ComboBoxItem Content="MM-dd" />
+                                    <ComboBoxItem Content="MM/dd" />
+                                    <ComboBoxItem Content="M月d日" />
+                                </ComboBox>
+                            </Grid>
+
+                            <Border Height="1" Background="{ThemeResource CardStrokeColorDefaultBrush}" />
+
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="强调色" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <StackPanel x:Name="AccentSwatches" Orientation="Horizontal" Spacing="7" />
+                                    <TextBox x:Name="AccentHexBox" Width="92" Tag="Accent"
+                                             LostFocus="ColorHex_LostFocus" KeyDown="ColorHex_KeyDown" />
+                                </StackPanel>
+                            </StackPanel>
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="背景色" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <StackPanel x:Name="BackgroundSwatches" Orientation="Horizontal" Spacing="7" />
+                                    <TextBox x:Name="BackgroundHexBox" Width="92" Tag="Background"
+                                             LostFocus="ColorHex_LostFocus" KeyDown="ColorHex_KeyDown" />
+                                </StackPanel>
+                            </StackPanel>
+                            <StackPanel x:Name="GlobalTextColorPanel" Spacing="4">
+                                <TextBlock Text="文字色" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <StackPanel x:Name="TextSwatches" Orientation="Horizontal" Spacing="7" />
+                                    <TextBox x:Name="TextHexBox" Width="92" Tag="Text"
+                                             LostFocus="ColorHex_LostFocus" KeyDown="ColorHex_KeyDown" />
+                                </StackPanel>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <Border x:Name="ContentCard" Style="{StaticResource VkCard}">
+                        <StackPanel Spacing="12">
+                            <TextBlock Text="显示内容" Style="{StaticResource VkSectionHeader}" />
+                            <StackPanel Orientation="Horizontal">
+                                <CheckBox x:Name="ShowDate" Content="日期" Margin="0,0,18,4"
+                                          Checked="DisplayOption_Changed" Unchecked="DisplayOption_Changed" />
+                                <CheckBox x:Name="ShowWeek" Content="星期" Margin="0,0,18,4"
+                                          Checked="DisplayOption_Changed" Unchecked="DisplayOption_Changed" />
+                                <CheckBox x:Name="ShowBattery" Content="电量" Margin="0,0,18,4"
+                                          Checked="DisplayOption_Changed" Unchecked="DisplayOption_Changed" />
+                                <CheckBox x:Name="ShowDpi" Content="DPI" Margin="0,0,18,4"
+                                          Checked="DisplayOption_Changed" Unchecked="DisplayOption_Changed" />
+                                <CheckBox x:Name="ShowSeconds" Content="显示秒" Margin="0,0,18,4"
+                                          Checked="DisplayOption_Changed" Unchecked="DisplayOption_Changed" />
+                                <CheckBox x:Name="ShowAccentLine" Content="强调线" Margin="0,0,18,4"
+                                          Checked="DisplayOption_Changed" Unchecked="DisplayOption_Changed" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <Border x:Name="ImagePanel" Style="{StaticResource VkCard}" Visibility="Collapsed">
+                        <StackPanel Spacing="12">
+                            <TextBlock Text="静态图片" Style="{StaticResource VkSectionHeader}" />
+                            <TextBlock x:Name="ImageResolutionHint"
+                                       Text="支持 PNG、JPG、BMP。图像会缩放到接收器尺寸后写入。"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                            <Button Content="选择图片" Click="PickImage_Click" HorizontalAlignment="Left" />
+                            <TextBlock x:Name="ImageInfo" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <ComboBox x:Name="ImageScaleBox" SelectedIndex="0" MinWidth="150" HorizontalAlignment="Left"
+                                      SelectionChanged="ImageScaleBox_SelectionChanged">
+                                <ComboBoxItem Content="适配" />
+                                <ComboBoxItem Content="填充" />
+                                <ComboBoxItem Content="拉伸" />
+                            </ComboBox>
+                        </StackPanel>
+                    </Border>
+
+                    <Border x:Name="GifPanel" Style="{StaticResource VkCard}" Visibility="Collapsed">
+                        <StackPanel Spacing="12">
+                            <TextBlock Text="动画 GIF" Style="{StaticResource VkSectionHeader}" />
+                            <TextBlock Text="GIF 会拆分为多帧写入接收器，由接收器循环播放。"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                            <Button Content="选择 GIF" Click="PickGif_Click" HorizontalAlignment="Left" />
+                            <TextBlock x:Name="GifInfo" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <ComboBox x:Name="GifFpsBox" SelectedIndex="2" MinWidth="150" HorizontalAlignment="Left"
+                                      SelectionChanged="GifFpsBox_SelectionChanged">
+                                <ComboBoxItem Content="5 fps" />
+                                <ComboBoxItem Content="10 fps" />
+                                <ComboBoxItem Content="15 fps" />
+                                <ComboBoxItem Content="20 fps" />
+                            </ComboBox>
+                        </StackPanel>
+                    </Border>
+
+                    <Border x:Name="MonitorPanel" Style="{StaticResource VkCard}" Visibility="Collapsed">
+                        <StackPanel Spacing="12">
+                            <TextBlock Text="监控数据" Style="{StaticResource VkSectionHeader}" />
+                            <StackPanel Orientation="Horizontal">
+                                <CheckBox x:Name="MonCpu" Content="CPU" IsChecked="True" Margin="0,0,18,4"
+                                          Checked="DisplayOption_Changed" Unchecked="DisplayOption_Changed" />
+                                <CheckBox x:Name="MonGpu" Content="GPU" IsChecked="True" Margin="0,0,18,4"
+                                          Checked="DisplayOption_Changed" Unchecked="DisplayOption_Changed" />
+                                <CheckBox x:Name="MonMem" Content="内存" IsChecked="True" Margin="0,0,18,4"
+                                          Checked="DisplayOption_Changed" Unchecked="DisplayOption_Changed" />
+                            </StackPanel>
+                            <ComboBox x:Name="MonRateBox" SelectedIndex="2" MinWidth="150" HorizontalAlignment="Left"
+                                      SelectionChanged="MonRateBox_SelectionChanged">
+                                <ComboBoxItem Content="1 秒" />
+                                <ComboBoxItem Content="2 秒" />
+                                <ComboBoxItem Content="5 秒" />
+                            </ComboBox>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

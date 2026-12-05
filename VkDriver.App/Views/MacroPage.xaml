@@ -1,0 +1,279 @@
+<Page
+    x:Class="VkDriver.App.Views.MacroPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Margin="{StaticResource VkPageMargin}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Orientation="Horizontal" Spacing="12">
+                <TextBlock Text="宏编辑" Style="{StaticResource VkPageTitle}" />
+                <Border Style="{StaticResource VkChip}" VerticalAlignment="Center" Margin="0,4,0,0"
+                        Visibility="Collapsed">
+                    <TextBlock x:Name="DeviceChip" Style="{StaticResource VkChipText}" />
+                </Border>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <Button x:Name="RecordBtn" Click="Record_Click">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon Glyph="&#xE7C8;" FontSize="14" />
+                        <TextBlock x:Name="RecordButtonText" Text="开始录制" />
+                    </StackPanel>
+                </Button>
+                <Button x:Name="SaveButton" Content="保存到设备" Style="{StaticResource AccentButtonStyle}" Click="Save_Click" />
+            </StackPanel>
+        </Grid>
+
+        <Grid Grid.Row="1" ColumnSpacing="16" Margin="0,16,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="250" />
+                <ColumnDefinition Width="*" MinWidth="500" />
+            </Grid.ColumnDefinitions>
+
+            <Border Style="{StaticResource VkCard}" Padding="12">
+                <Grid RowSpacing="10">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <Grid>
+                        <TextBlock Text="宏列表" Style="{StaticResource VkSectionHeader}" Margin="0" />
+                        <Button x:Name="NewMacroButton" HorizontalAlignment="Right" Click="NewMacro_Click">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xE710;" FontSize="13" />
+                                <TextBlock Text="新建" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+
+                    <Grid Grid.Row="1">
+                        <ListView x:Name="MacroList"
+                                  SelectionMode="Single"
+                                  SelectionChanged="MacroList_SelectionChanged" />
+                        <StackPanel x:Name="MacroEmptyText"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    Spacing="8">
+                            <FontIcon Glyph="&#xE8B7;" FontSize="30"
+                                      Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <TextBlock Text="还没有宏"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <Button x:Name="DeleteButton"
+                            Grid.Row="2"
+                            HorizontalAlignment="Stretch"
+                            Click="Delete_Click">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE74D;" FontSize="14" />
+                            <TextBlock Text="删除当前宏" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+            </Border>
+
+            <Border Grid.Column="1" Style="{StaticResource VkCard}">
+                <Grid RowSpacing="14">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="宏名称" VerticalAlignment="Center" />
+                        <TextBox x:Name="MacroName" Grid.Column="1" TextChanged="MacroName_TextChanged" />
+                    </Grid>
+
+                    <Grid Grid.Row="1" RowSpacing="10">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                            <TextBlock Text="循环" VerticalAlignment="Center" />
+                            <ComboBox x:Name="LoopMode" Width="130"
+                                      SelectionChanged="LoopMode_SelectionChanged">
+                                <ComboBoxItem Content="播放一次" />
+                                <ComboBoxItem Content="循环次数" />
+                                <ComboBoxItem Content="按住循环" />
+                                <ComboBoxItem Content="切换循环" />
+                            </ComboBox>
+                            <TextBlock Text="次数" VerticalAlignment="Center" />
+                            <NumberBox x:Name="LoopCountBox" Width="100"
+                                       Minimum="1" Maximum="65535"
+                                       SmallChange="1" SpinButtonPlacementMode="Compact"
+                                       ValueChanged="LoopCountBox_ValueChanged" />
+                            <TextBlock Text="每次间隔" VerticalAlignment="Center" />
+                            <NumberBox x:Name="LoopIntervalBox" Width="110"
+                                       Minimum="0" Maximum="60000"
+                                       SmallChange="10" SpinButtonPlacementMode="Compact"
+                                       ValueChanged="LoopIntervalBox_ValueChanged" />
+                            <TextBlock Text="ms" VerticalAlignment="Center"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+                        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="10"
+                                    VerticalAlignment="Center" HorizontalAlignment="Left">
+                            <TextBlock Text="延时" VerticalAlignment="Center" />
+                            <ComboBox x:Name="DelayModeBox" Width="130"
+                                      SelectionChanged="DelayModeBox_SelectionChanged">
+                                <ComboBoxItem Content="记录延时" />
+                                <ComboBoxItem Content="统一延时" />
+                                <ComboBoxItem Content="没有延时" />
+                            </ComboBox>
+                            <NumberBox x:Name="UniformDelayBox" Width="116"
+                                       Minimum="0" Maximum="60000"
+                                       SmallChange="10" SpinButtonPlacementMode="Compact"
+                                       ValueChanged="UniformDelayBox_ValueChanged" />
+                            <TextBlock Text="ms" VerticalAlignment="Center"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid Grid.Row="2" RowSpacing="8">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Grid Padding="12,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="54" />
+                                <ColumnDefinition Width="120" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="100" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="序号" Style="{StaticResource CaptionTextBlockStyle}"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <TextBlock Grid.Column="1" Text="事件"
+                                       Style="{StaticResource CaptionTextBlockStyle}"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <TextBlock Grid.Column="2" Text="值"
+                                       Style="{StaticResource CaptionTextBlockStyle}"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <TextBlock Grid.Column="3" Text="延迟"
+                                       Style="{StaticResource CaptionTextBlockStyle}"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </Grid>
+                        <Grid Grid.Row="1">
+                            <ListView x:Name="StepList"
+                                      SelectionMode="Single"
+                                      SelectionChanged="StepList_SelectionChanged">
+                                <ListView.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid MinHeight="36" Padding="12,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="54" />
+                                                <ColumnDefinition Width="120" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="100" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Order}" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="1" Text="{Binding Type}"
+                                                       VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="2" Text="{Binding Value}"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="3" Text="{Binding DelayText}"
+                                                       VerticalAlignment="Center"
+                                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListView.ItemTemplate>
+                            </ListView>
+                            <TextBlock x:Name="StepEmptyText"
+                                       Text="录制动作，或在下方插入一个事件。"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </Grid>
+                    </Grid>
+
+                    <Grid Grid.Row="3" RowSpacing="10">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Grid ColumnSpacing="10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="130" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="100" />
+                                <ColumnDefinition Width="100" />
+                                <ColumnDefinition Width="112" />
+                            </Grid.ColumnDefinitions>
+                            <ComboBox x:Name="ActionTypeBox"
+                                      Header="事件类型"
+                                      SelectionChanged="ActionTypeBox_SelectionChanged">
+                                <ComboBoxItem Content="键盘按下" />
+                                <ComboBoxItem Content="键盘松开" />
+                                <ComboBoxItem Content="组合键" />
+                                <ComboBoxItem Content="鼠标按下" />
+                                <ComboBoxItem Content="鼠标松开" />
+                                <ComboBoxItem Content="鼠标移动" />
+                            </ComboBox>
+                            <TextBox x:Name="EventKeyBox" Grid.Column="1" Header="按键或按键组合" />
+                            <NumberBox x:Name="DeltaXBox" Grid.Column="2" Header="水平位移"
+                                       Minimum="-127" Maximum="127"
+                                       SpinButtonPlacementMode="Compact" />
+                            <NumberBox x:Name="DeltaYBox" Grid.Column="3" Header="垂直位移"
+                                       Minimum="-127" Maximum="127"
+                                       SpinButtonPlacementMode="Compact" />
+                            <NumberBox x:Name="StepDelayBox" Grid.Column="4" Header="延迟 ms"
+                                       Minimum="0" Maximum="60000"
+                                       SmallChange="10" SpinButtonPlacementMode="Compact" />
+                        </Grid>
+                        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8"
+                                    HorizontalAlignment="Right">
+                            <Button x:Name="InsertStepButton" Click="InsertStep_Click">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <FontIcon Glyph="&#xE710;" FontSize="13" />
+                                    <TextBlock Text="插入事件" />
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="UpdateStepButton" Click="UpdateStep_Click">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <FontIcon Glyph="&#xE70F;" FontSize="13" />
+                                    <TextBlock Text="修改事件" />
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="DeleteStepButton" Click="DeleteStep_Click">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <FontIcon Glyph="&#xE74D;" FontSize="13" />
+                                    <TextBlock Text="删除事件" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+
+                    <TextBlock Grid.Row="4"
+                               Text="录制会捕获键盘和鼠标按键，以及鼠标移动。按 Esc 停止录制。"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                               TextWrapping="Wrap" />
+                </Grid>
+            </Border>
+        </Grid>
+
+        <InfoBar x:Name="StatusBar" Grid.Row="2" IsOpen="False" IsClosable="True" Margin="0,12,0,0" />
+        <InfoBar x:Name="RecordingBar" Grid.Row="3" IsOpen="False" IsClosable="False"
+                 Severity="Informational" Title="正在录制"
+                 Message="操作键盘或鼠标，按 Esc 停止。" Margin="0,12,0,0" />
+    </Grid>
+</Page>

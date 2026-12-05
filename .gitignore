@@ -1,0 +1,35 @@
+# Build output
+bin/
+obj/
+build/
+.vs/
+AppPackages/
+BundleArtifacts/
+
+# IDE and user state
+*.user
+*.suo
+*.cache
+
+# Local reverse-engineering and hardware analysis
+_analysis/
+_probe/
+tools/
+*.7z
+*.gbf
+*.gpr
+*.rep
+*.trace
+*.pcap
+*.cap
+
+# Internal planning and investigation notes
+DEVELOPMENT.md
+findings.md
+progress.md
+task_plan.md
+
+# Local diagnostics
+*.log
+*.dmp
+*.bak

@@ -1,0 +1,137 @@
+<Window
+    x:Class="VkDriver.App.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:VkDriver.App"
+    Title="VK Driver">
+
+    <Grid x:Name="RootGrid" Background="Transparent">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid x:Name="TitleBar" Grid.Row="0" Height="48" Padding="16,0,140,0">
+            <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center" HorizontalAlignment="Left">
+                <Image Width="26" Height="26"
+                       Source="ms-appx:///Assets/logo.png"
+                       Stretch="Uniform" />
+                <TextBlock Text="VK Driver" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
+            </StackPanel>
+            <StackPanel x:Name="ProfileSelectorBar" Orientation="Horizontal" Spacing="8"
+                        VerticalAlignment="Center" HorizontalAlignment="Center">
+                <ComboBox x:Name="DeviceSelector" VerticalAlignment="Center" MinWidth="280"
+                          SelectionChanged="DeviceSelector_SelectionChanged">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <FontIcon Glyph="{Binding Icon}" FontSize="14" />
+                                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                                <Border Style="{StaticResource VkChip}">
+                                    <TextBlock Text="{Binding Tag}" Style="{StaticResource VkChipText}" />
+                                </Border>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+                <ComboBox x:Name="ApplicationProfileSelector" MinWidth="180"
+                          DisplayMemberPath="Name"
+                          VerticalAlignment="Center"
+                          SelectionChanged="ApplicationProfileSelector_SelectionChanged" />
+                <Button x:Name="AddApplicationProfileButton"
+                        Click="AddApplicationProfile_Click"
+                        ToolTipService.ToolTip="添加应用配置"
+                        Padding="8"
+                        Background="Transparent"
+                        BorderThickness="0">
+                    <FontIcon Glyph="&#xE710;" FontSize="14" />
+                </Button>
+                <Button x:Name="RemoveApplicationProfileButton"
+                        Click="RemoveApplicationProfile_Click"
+                        ToolTipService.ToolTip="删除当前应用配置"
+                        Padding="8"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        IsEnabled="False">
+                    <FontIcon Glyph="&#xE74D;" FontSize="14" />
+                </Button>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <Button Click="Rescan_Click" ToolTipService.ToolTip="重新扫描设备" Padding="8" Background="Transparent" BorderThickness="0">
+                    <FontIcon Glyph="&#xE72C;" FontSize="14" />
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <NavigationView
+            x:Name="Nav"
+            Grid.Row="1"
+            IsSettingsVisible="False"
+            IsBackButtonVisible="Collapsed"
+            PaneDisplayMode="Left"
+            OpenPaneLength="200"
+            IsPaneToggleButtonVisible="False"
+            SelectionChanged="Nav_SelectionChanged">
+            <NavigationView.MenuItems>
+                <NavigationViewItem x:Name="NavOverview" Tag="overview" Content="概览">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE80F;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem x:Name="NavDpi" Tag="dpi" Content="DPI">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE9A6;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem x:Name="NavPerformance" Tag="performance" Content="性能">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE9D2;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem x:Name="NavParameters" Tag="parameters" Content="参数">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE9E9;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem x:Name="NavKeys" Tag="keys" Content="按键">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE765;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem x:Name="NavMagnetic" Tag="magnetic" Content="磁轴">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE9E9;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem x:Name="NavAdvancedKeys" Tag="advanced-keys" Content="高级按键">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE8A5;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem x:Name="NavMacro" Tag="macro" Content="宏">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE7C3;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem x:Name="NavLight" Tag="light" Content="灯光">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE793;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem x:Name="NavScreen" Tag="screen" Content="屏幕">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE7F4;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItemSeparator />
+                <NavigationViewItem x:Name="NavSettings" Tag="settings" Content="设置">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE713;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+            </NavigationView.MenuItems>
+
+            <Frame x:Name="ContentFrame" Background="Transparent" />
+        </NavigationView>
+    </Grid>
+</Window>

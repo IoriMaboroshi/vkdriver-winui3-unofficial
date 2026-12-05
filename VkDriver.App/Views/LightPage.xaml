@@ -1,0 +1,274 @@
+<Page
+    x:Class="VkDriver.App.Views.LightPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:VkDriver.App.Controls">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <Grid MaxWidth="1240" Margin="{StaticResource VkPageMargin}" HorizontalAlignment="Stretch">
+        <StackPanel Spacing="16">
+            <Grid>
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                    <TextBlock Text="灯光设置" Style="{StaticResource VkPageTitle}" />
+                    <Border Style="{StaticResource VkChip}" VerticalAlignment="Center" Margin="0,4,0,0"
+                            Visibility="Collapsed">
+                        <TextBlock x:Name="DeviceChip" Style="{StaticResource VkChipText}" />
+                    </Border>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button x:Name="ReadLightButton"
+                            Padding="12,8,12,10"
+                            Click="ReadLayer_Click">
+                        <Grid>
+                            <StackPanel Orientation="Horizontal" Spacing="7">
+                                <FontIcon Glyph="&#xE72C;" FontSize="13" />
+                                <TextBlock Text="读取灯光" />
+                            </StackPanel>
+                            <ProgressBar x:Name="ReadProgressBar"
+                                         Height="3"
+                                         Minimum="0" Maximum="100"
+                                         VerticalAlignment="Bottom"
+                                         Margin="-12,0,-12,-8"
+                                         Visibility="Collapsed" />
+                        </Grid>
+                    </Button>
+                    <Button x:Name="ApplyLightButton" Content="应用到设备"
+                            Style="{StaticResource AccentButtonStyle}" Click="Apply_Click" />
+                </StackPanel>
+            </Grid>
+
+            <InfoBar x:Name="StatusBar" IsOpen="False" IsClosable="True" />
+
+            <controls:Segmented x:Name="ModeSegment"
+                                SelectionChanged="ModeSegment_SelectionChanged"
+                                HorizontalAlignment="Left" />
+
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="224" />
+                </Grid.ColumnDefinitions>
+
+                <Border Style="{StaticResource VkCard}" Padding="0">
+                    <controls:MagKeyboardBoard x:Name="KeyboardBoard" KeyClicked="KeyboardBoard_KeyClicked" />
+                </Border>
+
+                <Border Grid.Column="1" Style="{StaticResource VkCard}">
+                    <StackPanel Spacing="13">
+                        <TextBlock Text="灯光亮度" Style="{StaticResource VkSectionHeader}" />
+                        <StackPanel Spacing="5">
+                            <Grid>
+                                <TextBlock Text="亮度" Style="{StaticResource CaptionTextBlockStyle}" />
+                                <TextBlock x:Name="BrightnessValueText" Text="60%"
+                                           Style="{StaticResource CaptionTextBlockStyle}"
+                                           HorizontalAlignment="Right" />
+                            </Grid>
+                            <Slider x:Name="BrightnessSlider" Minimum="0" Maximum="100"
+                                    Value="60" ValueChanged="BrightnessSlider_ValueChanged" />
+                        </StackPanel>
+                        <StackPanel Spacing="5">
+                            <Grid>
+                                <TextBlock Text="动画速度" Style="{StaticResource CaptionTextBlockStyle}" />
+                                <TextBlock x:Name="SpeedValueText" Text="3 级"
+                                           Style="{StaticResource CaptionTextBlockStyle}"
+                                           HorizontalAlignment="Right" />
+                            </Grid>
+                            <Slider x:Name="SpeedSlider" Minimum="1" Maximum="5"
+                                    StepFrequency="1" Value="3"
+                                    ValueChanged="SpeedSlider_ValueChanged" />
+                        </StackPanel>
+                        <Border Height="1" Background="{ThemeResource CardStrokeColorDefaultBrush}" />
+                        <TextBlock Text="灯效方向" Style="{StaticResource CaptionTextBlockStyle}" />
+                        <ComboBox x:Name="DirectionBox" SelectedIndex="0"
+                                  SelectionChanged="DirectionBox_SelectionChanged">
+                            <ComboBoxItem Content="从左到右" />
+                            <ComboBoxItem Content="从右到左" />
+                            <ComboBoxItem Content="从中间扩散" />
+                            <ComboBoxItem Content="向外扩散" />
+                        </ComboBox>
+                        <ToggleSwitch x:Name="LivePreviewToggle"
+                                      Header="效果示意"
+                                      IsOn="True"
+                                      OnContent="开"
+                                      OffContent="关"
+                                      Toggled="LivePreviewToggle_Toggled" />
+                        <TextBlock x:Name="EditorHint"
+                                   Text="点击键帽可直接上色"
+                                   Style="{StaticResource CaptionTextBlockStyle}"
+                                   Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                   Visibility="Collapsed" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <Border Style="{StaticResource VkCard}">
+                <StackPanel Spacing="16">
+                    <StackPanel x:Name="PresetPanel" Spacing="16">
+                        <Grid>
+                            <TextBlock Text="灯光效果" Style="{StaticResource VkSectionHeader}" />
+                            <Border Style="{StaticResource VkChip}" HorizontalAlignment="Right">
+                                <TextBlock x:Name="EffectChip" Text="常亮" Style="{StaticResource VkChipText}" />
+                            </Border>
+                        </Grid>
+                        <Grid ColumnSpacing="24">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="340" />
+                            </Grid.ColumnDefinitions>
+                            <Grid x:Name="EffectGridPanel" ColumnSpacing="8" RowSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="40" />
+                                    <RowDefinition Height="40" />
+                                    <RowDefinition Height="40" />
+                                    <RowDefinition Height="40" />
+                                    <RowDefinition Height="40" />
+                                    <RowDefinition Height="40" />
+                                </Grid.RowDefinitions>
+                            </Grid>
+                            <StackPanel Grid.Column="1" Spacing="12">
+                                <ToggleSwitch x:Name="DazzleToggle"
+                                              Header="炫彩 / RGB 多色"
+                                              IsOn="False"
+                                              OnContent="多色"
+                                              OffContent="单色"
+                                              Toggled="DazzleToggle_Toggled" />
+                                <ColorPicker x:Name="AccentColorPicker"
+                                             Height="220"
+                                             IsAlphaEnabled="False"
+                                             IsColorChannelTextInputVisible="True"
+                                             IsColorSpectrumVisible="True"
+                                             IsColorSliderVisible="True"
+                                             IsHexInputVisible="True"
+                                             ColorSpectrumShape="Box"
+                                             ColorSpectrumComponents="SaturationValue"
+                                             ColorChanged="AccentColorPicker_ColorChanged" />
+                                <TextBlock Text="预设颜色" Style="{StaticResource CaptionTextBlockStyle}" />
+                                <StackPanel x:Name="PresetColorRow" Orientation="Horizontal" Spacing="7" />
+                                <StackPanel x:Name="AccentColorControls" Spacing="7">
+                                    <TextBlock Text="当前单色" Style="{StaticResource CaptionTextBlockStyle}" />
+                                    <Grid ColumnSpacing="10">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="42" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Border x:Name="CurrentColorChip" Height="38" CornerRadius="5"
+                                                BorderThickness="1"
+                                                BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}" />
+                                        <TextBox x:Name="ColorHexBox" Grid.Column="1"
+                                                 Text="#00A4EF" FontFamily="Consolas"
+                                                 TextChanged="ColorHexBox_TextChanged" />
+                                    </Grid>
+                                    <Grid ColumnSpacing="8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Spacing="4">
+                                            <TextBlock Text="R" Style="{StaticResource CaptionTextBlockStyle}" />
+                                            <NumberBox x:Name="AccentRedBox" Minimum="0" Maximum="255"
+                                                       SmallChange="1" SpinButtonPlacementMode="Compact"
+                                                       ValueChanged="RgbInput_ValueChanged" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" Spacing="4">
+                                            <TextBlock Text="G" Style="{StaticResource CaptionTextBlockStyle}" />
+                                            <NumberBox x:Name="AccentGreenBox" Minimum="0" Maximum="255"
+                                                       SmallChange="1" SpinButtonPlacementMode="Compact"
+                                                       ValueChanged="RgbInput_ValueChanged" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2" Spacing="4">
+                                            <TextBlock Text="B" Style="{StaticResource CaptionTextBlockStyle}" />
+                                            <NumberBox x:Name="AccentBlueBox" Minimum="0" Maximum="255"
+                                                       SmallChange="1" SpinButtonPlacementMode="Compact"
+                                                       ValueChanged="RgbInput_ValueChanged" />
+                                        </StackPanel>
+                                    </Grid>
+                                </StackPanel>
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+
+                    <StackPanel x:Name="EditorPanel" Spacing="16" Visibility="Collapsed">
+                        <Grid>
+                            <StackPanel Spacing="5">
+                                <TextBlock Text="逐键灯光编辑" Style="{StaticResource VkSectionHeader}" />
+                                <TextBlock Text="选择画笔颜色，然后点击键盘上的按键进行绘制。"
+                                           Style="{StaticResource CaptionTextBlockStyle}"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            </StackPanel>
+                            <Button HorizontalAlignment="Right" VerticalAlignment="Top"
+                                    Click="ShowEyedropperInfo_Click">
+                                <StackPanel Orientation="Horizontal" Spacing="7">
+                                    <FontIcon Glyph="&#xE790;" FontSize="13" />
+                                    <TextBlock Text="取色器" />
+                                </StackPanel>
+                            </Button>
+                        </Grid>
+                        <Border Height="1" Background="{ThemeResource CardStrokeColorDefaultBrush}" />
+                        <Grid ColumnSpacing="22">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="310" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Spacing="10">
+                                <TextBlock Text="画笔颜色" Style="{StaticResource CaptionTextBlockStyle}" />
+                                <StackPanel x:Name="EditorColorRow" Orientation="Horizontal" Spacing="10" />
+                                <Grid ColumnSpacing="10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="42" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border x:Name="BrushColorChip" Height="36" CornerRadius="5"
+                                            BorderThickness="1"
+                                            BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}" />
+                                    <TextBox x:Name="BrushHexBox" Grid.Column="1" Text="#00A4EF"
+                                             FontFamily="Consolas" TextChanged="BrushHexBox_TextChanged" />
+                                </Grid>
+                                <Slider x:Name="BrushHueSlider" Minimum="0" Maximum="360"
+                                        ValueChanged="BrushHueSlider_ValueChanged" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Spacing="10">
+                                <TextBlock Text="编辑工具" Style="{StaticResource VkSectionHeader}" />
+                                <Grid ColumnSpacing="10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Button Content="随机颜色" HorizontalAlignment="Stretch" Click="RandomizeColors_Click" />
+                                    <Button Grid.Column="1" Content="清空当前层"
+                                            HorizontalAlignment="Stretch" Click="ClearLayer_Click" />
+                                </Grid>
+                                <Button Content="填充全部已选按键" HorizontalAlignment="Stretch" Click="FillSelected_Click" />
+                                <ComboBox x:Name="CustomLayerBox" SelectedIndex="0"
+                                          SelectionChanged="CustomLayerBox_SelectionChanged">
+                                    <ComboBoxItem Content="自定义灯光层 1" />
+                                    <ComboBoxItem Content="自定义灯光层 2" />
+                                    <ComboBoxItem Content="自定义灯光层 3" />
+                                    <ComboBoxItem Content="自定义灯光层 4" />
+                                    <ComboBoxItem Content="自定义灯光层 5" />
+                                </ComboBox>
+                                <Grid ColumnSpacing="10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Button Content="读取自定义层" HorizontalAlignment="Stretch" Click="ReadLayer_Click" />
+                                    <Button x:Name="ApplyCustomLayerButton" Grid.Column="1" Content="写入自定义层"
+                                            HorizontalAlignment="Stretch"
+                                            Style="{StaticResource AccentButtonStyle}"
+                                            Click="Apply_Click" />
+                                </Grid>
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+        </Grid>
+    </ScrollViewer>
+</Page>

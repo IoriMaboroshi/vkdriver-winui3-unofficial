@@ -1,0 +1,337 @@
+<Page
+    x:Class="VkDriver.App.Views.AdvancedKeysPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:VkDriver.App.Controls">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <Grid MaxWidth="1240" Margin="{StaticResource VkPageMargin}" HorizontalAlignment="Stretch">
+        <StackPanel Spacing="16">
+            <Grid>
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                    <TextBlock Text="高级按键" Style="{StaticResource VkPageTitle}" />
+                    <Border Style="{StaticResource VkChip}" VerticalAlignment="Center" Margin="0,4,0,0"
+                            Visibility="Collapsed">
+                        <TextBlock x:Name="DeviceChip" Style="{StaticResource VkChipText}" />
+                    </Border>
+                    <TextBlock x:Name="HeaderBindingCountText" Text="已绑定 0 / 40"
+                               VerticalAlignment="Center"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button Content="恢复当前按键" Click="RestoreKey_Click" />
+                    <Button x:Name="ApplyAllButton" Content="写入全部绑定"
+                            Style="{StaticResource AccentButtonStyle}" Click="ApplyAll_Click" />
+                </StackPanel>
+            </Grid>
+
+            <InfoBar x:Name="StatusBar" IsOpen="False" IsClosable="True" />
+
+            <Grid x:Name="KeyboardSelectionGrid" ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="220" />
+                </Grid.ColumnDefinitions>
+                <Border Style="{StaticResource VkCard}" Padding="0">
+                    <controls:MagKeyboardBoard x:Name="KeyboardBoard" KeyClicked="KeyboardBoard_KeyClicked" />
+                </Border>
+                <Border x:Name="CurrentKeyCard" Grid.Column="1" Style="{StaticResource VkCard}">
+                    <StackPanel Spacing="12">
+                        <TextBlock Text="当前键位" Style="{StaticResource VkSectionHeader}" />
+                        <TextBlock x:Name="SelectedKeyText" Text="E" FontSize="30" FontWeight="SemiBold" />
+                        <TextBlock x:Name="SelectedBindingText" Text="默认按键 E"
+                                   Style="{StaticResource CaptionTextBlockStyle}"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <Border Height="1" Background="{ThemeResource CardStrokeColorDefaultBrush}" />
+                        <TextBlock Text="高级按键数量" Style="{StaticResource CaptionTextBlockStyle}" />
+                        <TextBlock x:Name="BindingCountText" Text="0 / 40"
+                                   FontSize="24" FontFamily="Consolas" FontWeight="SemiBold" />
+                        <ProgressBar x:Name="BindingProgress" Minimum="0" Maximum="40" Value="0" />
+                        <TextBlock Text="高级按键功能保存于键盘配置层。"
+                                   Style="{StaticResource CaptionTextBlockStyle}"
+                                   Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="236" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="252" />
+                </Grid.ColumnDefinitions>
+
+                <Border Style="{StaticResource VkCard}">
+                    <StackPanel Spacing="10">
+                        <TextBlock Text="高级键类型" Style="{StaticResource VkSectionHeader}" />
+                        <TextBlock Text="选择一个功能，可对当前按键进行编辑。"
+                                   Style="{StaticResource CaptionTextBlockStyle}"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <RadioButtons x:Name="AdvancedTypeList"
+                                      MaxColumns="1"
+                                      SelectionChanged="AdvancedTypeList_SelectionChanged">
+                            <RadioButton Tag="DKS" HorizontalContentAlignment="Stretch">
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="动态键程 DKS"
+                                               FontWeight="SemiBold"
+                                               TextWrapping="Wrap" />
+                                    <TextBlock Text="按压深度触发 1-4 种功能"
+                                               Style="{StaticResource CaptionTextBlockStyle}"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                               TextWrapping="Wrap" />
+                                </StackPanel>
+                            </RadioButton>
+                            <RadioButton Tag="MT" HorizontalContentAlignment="Stretch">
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="按住 / 单击 MT"
+                                               FontWeight="SemiBold"
+                                               TextWrapping="Wrap" />
+                                    <TextBlock Text="按住与单击触发不同功能"
+                                               Style="{StaticResource CaptionTextBlockStyle}"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                               TextWrapping="Wrap" />
+                                </StackPanel>
+                            </RadioButton>
+                            <RadioButton Tag="TGL" HorizontalContentAlignment="Stretch">
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="切换开关 TGL"
+                                               FontWeight="SemiBold"
+                                               TextWrapping="Wrap" />
+                                    <TextBlock Text="按一次开启，再按一次关闭"
+                                               Style="{StaticResource CaptionTextBlockStyle}"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                               TextWrapping="Wrap" />
+                                </StackPanel>
+                            </RadioButton>
+                            <RadioButton Tag="SnapKey" HorizontalContentAlignment="Stretch">
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="SnapKey"
+                                               FontWeight="SemiBold"
+                                               TextWrapping="Wrap" />
+                                    <TextBlock Text="快速反向轻触，自动释放"
+                                               Style="{StaticResource CaptionTextBlockStyle}"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                               TextWrapping="Wrap" />
+                                </StackPanel>
+                            </RadioButton>
+                        </RadioButtons>
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Column="1" Style="{StaticResource VkCard}">
+                    <StackPanel Spacing="12">
+                        <Grid>
+                            <TextBlock x:Name="EditorTitle" Text="动态键程 DKS" Style="{StaticResource VkSectionHeader}" />
+                            <TextBlock x:Name="EditorCounter" Text="0 / 4 段"
+                                       Style="{StaticResource CaptionTextBlockStyle}"
+                                       HorizontalAlignment="Right" />
+                        </Grid>
+                        <TextBlock x:Name="EditorDescription"
+                                   Text="根据按压力度依次触发不同按键功能，最多可设置 4 段。"
+                                   Style="{StaticResource CaptionTextBlockStyle}"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                   TextWrapping="Wrap" />
+                        <Border x:Name="EditorBindingKeyPanel"
+                                Background="{ThemeResource LayerFillColorDefaultBrush}"
+                                CornerRadius="6"
+                                Padding="10">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock Text="绑定按键"
+                                           Style="{StaticResource CaptionTextBlockStyle}"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <TextBlock x:Name="EditorSelectedKeyText"
+                                           Text="E"
+                                           FontWeight="SemiBold" />
+                            </StackPanel>
+                        </Border>
+                        <Border Height="1" Background="{ThemeResource CardStrokeColorDefaultBrush}" />
+
+                        <StackPanel x:Name="DksEditor" Spacing="10">
+                            <TextBlock Text="四段动态键程"
+                                       Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="第 1 段 · 轻按" Style="{StaticResource CaptionTextBlockStyle}" />
+                                    <ComboBox x:Name="DksStage1Box" HorizontalAlignment="Stretch" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Spacing="4">
+                                    <TextBlock Text="第 2 段 · 中按" Style="{StaticResource CaptionTextBlockStyle}" />
+                                    <ComboBox x:Name="DksStage2Box" HorizontalAlignment="Stretch" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" Spacing="4">
+                                    <TextBlock Text="第 3 段 · 深按" Style="{StaticResource CaptionTextBlockStyle}" />
+                                    <ComboBox x:Name="DksStage3Box" HorizontalAlignment="Stretch" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="3" Spacing="4">
+                                    <TextBlock Text="第 4 段 · 触底" Style="{StaticResource CaptionTextBlockStyle}" />
+                                    <ComboBox x:Name="DksStage4Box" HorizontalAlignment="Stretch" />
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock Text="按压力度依次经过四段时触发对应按键。"
+                                       Style="{StaticResource CaptionTextBlockStyle}"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+
+                        <StackPanel x:Name="MtEditor" Spacing="12" Visibility="Collapsed">
+                            <TextBlock Text="按住 / 单击"
+                                       Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            <Grid ColumnSpacing="14">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="短按触发" Style="{StaticResource CaptionTextBlockStyle}" />
+                                    <ComboBox x:Name="MtShortBox" HorizontalAlignment="Stretch" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Spacing="4">
+                                    <TextBlock Text="长按触发" Style="{StaticResource CaptionTextBlockStyle}" />
+                                    <ComboBox x:Name="MtLongBox" HorizontalAlignment="Stretch" />
+                                </StackPanel>
+                            </Grid>
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="按住判定时间" Style="{StaticResource CaptionTextBlockStyle}" />
+                                <NumberBox x:Name="MtHoldTimeBox"
+                                           Minimum="40"
+                                           Maximum="500"
+                                           Value="200"
+                                           SmallChange="10"
+                                           SpinButtonPlacementMode="Compact"
+                                           Header="毫秒" />
+                            </StackPanel>
+                        </StackPanel>
+
+                        <StackPanel x:Name="TglEditor" Spacing="12" Visibility="Collapsed">
+                            <TextBlock Text="切换开关"
+                                       Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            <Grid ColumnSpacing="14">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="150" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="触发模式" Style="{StaticResource CaptionTextBlockStyle}" />
+                                    <ComboBox x:Name="TglModeBox"
+                                              SelectedIndex="0"
+                                              HorizontalAlignment="Stretch">
+                                        <ComboBoxItem Content="长按" />
+                                        <ComboBoxItem Content="连点" />
+                                    </ComboBox>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Spacing="4">
+                                    <TextBlock Text="目标按键" Style="{StaticResource CaptionTextBlockStyle}" />
+                                    <ComboBox x:Name="TglTargetBox" HorizontalAlignment="Stretch" />
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock Text="按一次开启目标功能，再按一次关闭。"
+                                       Style="{StaticResource CaptionTextBlockStyle}"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+
+                        <StackPanel x:Name="SnapEditor" Spacing="12" Visibility="Collapsed">
+                            <TextBlock Text="SnapKey 双按键绑定"
+                                       Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            <TextBlock Text="SOCC 会绑定两个选定按键，并根据快速反向轻触自动触发。"
+                                       TextWrapping="Wrap"
+                                       Style="{StaticResource CaptionTextBlockStyle}"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <Grid ColumnSpacing="20">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="绑定按键 1" Style="{StaticResource CaptionTextBlockStyle}" />
+                                    <ComboBox x:Name="SnapFirstBox" HorizontalAlignment="Stretch" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Spacing="4">
+                                    <TextBlock Text="绑定按键 2" Style="{StaticResource CaptionTextBlockStyle}" />
+                                    <ComboBox x:Name="SnapSecondBox" HorizontalAlignment="Stretch" />
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+
+                        <Button x:Name="SaveBindingButton"
+                                Content="保存当前高级键"
+                                HorizontalAlignment="Left"
+                                Style="{StaticResource AccentButtonStyle}"
+                                Click="AddBinding_Click" />
+                        <TextBlock Text="当前绑定" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,6,0,0" />
+                        <StackPanel x:Name="EmptyBindingsPanel" Spacing="8" Padding="0,24">
+                            <FontIcon Glyph="&#xE8A5;" FontSize="26"
+                                      Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                            <TextBlock Text="还没有高级按键绑定"
+                                       HorizontalAlignment="Center"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+                        <ListView x:Name="BindingsList" MaxHeight="180" SelectionMode="Single"
+                                  SelectionChanged="BindingsList_SelectionChanged">
+                            <ListView.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid ColumnSpacing="10" Padding="4">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="72" />
+                                            <ColumnDefinition Width="84" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding Key}" FontWeight="SemiBold" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Type}" />
+                                        <TextBlock Grid.Column="2" Text="{Binding Behavior}"
+                                                   TextTrimming="CharacterEllipsis" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ListView.ItemTemplate>
+                        </ListView>
+                        <Button x:Name="DeleteBindingButton" Content="删除选中绑定"
+                                HorizontalAlignment="Left" IsEnabled="False"
+                                Click="DeleteBinding_Click" />
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Column="2" Style="{StaticResource VkCard}">
+                    <StackPanel Spacing="12">
+                        <TextBlock Text="测试您的绑定" Style="{StaticResource VkSectionHeader}" />
+                        <TextBlock Text="按下按键或点击键盘预览，查看最终触发结果。"
+                                   Style="{StaticResource CaptionTextBlockStyle}"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                   TextWrapping="Wrap" />
+                        <Button x:Name="TestCaptureButton"
+                                Content="点击后按下按键"
+                                HorizontalAlignment="Stretch"
+                                Click="TestCapture_Click"
+                                KeyDown="TestCaptureButton_KeyDown" />
+                        <Border Background="{ThemeResource LayerFillColorDefaultBrush}"
+                                CornerRadius="6" Padding="14">
+                            <StackPanel Spacing="7">
+                                <TextBlock Text="按下测试" Style="{StaticResource CaptionTextBlockStyle}"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <TextBlock x:Name="PressedKeyText" Text="等待按键"
+                                           FontSize="22" FontWeight="SemiBold" />
+                            </StackPanel>
+                        </Border>
+                        <Border Background="{ThemeResource LayerFillColorDefaultBrush}"
+                                CornerRadius="6" Padding="14">
+                            <StackPanel Spacing="7">
+                                <TextBlock Text="输入值" Style="{StaticResource CaptionTextBlockStyle}"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <TextBlock x:Name="BindingResultText" Text="—"
+                                           FontFamily="Consolas" FontSize="18" />
+                            </StackPanel>
+                        </Border>
+                        <TextBlock Text="写入后会读取设备配置进行确认。"
+                                   Style="{StaticResource CaptionTextBlockStyle}"
+                                   Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </StackPanel>
+        </Grid>
+    </ScrollViewer>
+</Page>

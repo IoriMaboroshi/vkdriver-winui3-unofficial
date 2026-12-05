@@ -1,0 +1,409 @@
+<Page
+    x:Class="VkDriver.App.Views.KeysPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:VkDriver.App.Controls">
+    <Page.Resources>
+        <Style x:Key="KeyFunctionButton" TargetType="Button">
+            <Setter Property="MinWidth" Value="70" />
+            <Setter Property="MinHeight" Value="42" />
+            <Setter Property="Padding" Value="10,5" />
+            <Setter Property="CornerRadius" Value="5" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+    </Page.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <Grid MaxWidth="1240" Margin="{StaticResource VkPageMargin}" HorizontalAlignment="Stretch">
+        <StackPanel Spacing="16">
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                    <TextBlock x:Name="PageTitle" Text="按键" Style="{StaticResource VkPageTitle}" />
+                    <Border Style="{StaticResource VkChip}" VerticalAlignment="Center" Margin="0,4,0,0"
+                            Visibility="Collapsed">
+                        <TextBlock x:Name="DeviceChip" Style="{StaticResource VkChipText}" />
+                    </Border>
+                </StackPanel>
+                <StackPanel x:Name="LegendPanel"
+                            Grid.Column="1"
+                            Orientation="Horizontal"
+                            Spacing="10"
+                            VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Border Width="10" Height="10" CornerRadius="2" Background="{StaticResource VkAccentBrush}" />
+                        <TextBlock Text="按键已修改" Style="{StaticResource CaptionTextBlockStyle}" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Border Width="10" Height="10" CornerRadius="2" Background="#F4CA3A" />
+                        <TextBlock Text="按键已分配" Style="{StaticResource CaptionTextBlockStyle}" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Border Width="10" Height="10" CornerRadius="2" Background="#566274" />
+                        <TextBlock Text="轴体类型" Style="{StaticResource CaptionTextBlockStyle}" />
+                    </StackPanel>
+                </StackPanel>
+                <StackPanel x:Name="FnLegendPanel"
+                            Grid.Column="1"
+                            Orientation="Horizontal"
+                            Spacing="10"
+                            VerticalAlignment="Center"
+                            Visibility="Collapsed">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Border Width="10" Height="10" CornerRadius="2" Background="#A8E2ED" />
+                        <TextBlock Text="默认有功能" Style="{StaticResource CaptionTextBlockStyle}" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Border Width="10" Height="10" CornerRadius="2" Background="#F3F4F6" />
+                        <TextBlock Text="可自定义" Style="{StaticResource CaptionTextBlockStyle}" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Border Width="10" Height="10" CornerRadius="2" Background="#E2727A" />
+                        <TextBlock Text="系统按键不可自定义" Style="{StaticResource CaptionTextBlockStyle}" />
+                    </StackPanel>
+                </StackPanel>
+                <StackPanel x:Name="KeyboardTopActions"
+                            Grid.Column="2"
+                            Orientation="Horizontal"
+                            Spacing="8"
+                            Margin="16,0,0,0"
+                            VerticalAlignment="Center">
+                    <Button x:Name="ReadDeviceButton"
+                            MinWidth="112"
+                            Padding="12,8,12,10"
+                            Style="{StaticResource AccentButtonStyle}"
+                            Click="ReadDevice_Click">
+                        <Grid>
+                            <StackPanel Orientation="Horizontal" Spacing="7"
+                                        HorizontalAlignment="Center">
+                                <FontIcon Glyph="&#xE72C;" FontSize="13" />
+                                <TextBlock Text="读取设备" />
+                            </StackPanel>
+                            <ProgressBar x:Name="ReadProgressBar"
+                                         Height="3"
+                                         Minimum="0" Maximum="100"
+                                         VerticalAlignment="Bottom"
+                                         Margin="-12,0,-12,-8"
+                                         Visibility="Collapsed" />
+                        </Grid>
+                    </Button>
+                    <Button x:Name="WriteToKeyboardButton"
+                            MinWidth="132"
+                            Padding="12,8,12,10"
+                            Click="WriteToKeyboard_Click">
+                        <Grid>
+                            <StackPanel Orientation="Horizontal" Spacing="7"
+                                        HorizontalAlignment="Center">
+                                <FontIcon Glyph="&#xE74E;" FontSize="13" />
+                                <TextBlock x:Name="WriteToKeyboardText" Text="写入到键盘" />
+                            </StackPanel>
+                            <ProgressBar x:Name="WriteProgressBar"
+                                         Height="3"
+                                         Minimum="0" Maximum="100"
+                                         VerticalAlignment="Bottom"
+                                         Margin="-12,0,-12,-8"
+                                         Visibility="Collapsed" />
+                        </Grid>
+                    </Button>
+                </StackPanel>
+            </Grid>
+
+            <TextBlock x:Name="FnDefaultsText"
+                       Visibility="Collapsed"
+                       TextWrapping="Wrap"
+                       Style="{StaticResource CaptionTextBlockStyle}"
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                       Text="F1 亮度- · F2 亮度+ · F3 Win+Tab · F4 Win+E · F5 邮件 · F6 主页 · F7 上一曲 · F8 暂停/播放 · F9 下一曲 · F10 静音 · F11 音量- · F12 音量+ · PrintScreen、ScrollLock、Pause、Ins、End 也有默认功能" />
+
+            <InfoBar x:Name="StatusBar" IsOpen="False" IsClosable="True" />
+
+            <StackPanel x:Name="KeyboardRoot" Spacing="16">
+                <Grid ColumnSpacing="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="218" />
+                    </Grid.ColumnDefinitions>
+
+                    <Border Style="{StaticResource VkCard}" Padding="0">
+                        <controls:MagKeyboardBoard x:Name="KeyboardBoard" KeyClicked="KeyboardBoard_KeyClicked" />
+                    </Border>
+
+                    <Border Grid.Column="1" Style="{StaticResource VkCard}">
+                        <StackPanel Spacing="12">
+                            <TextBlock Text="键盘操作" Style="{StaticResource VkSectionHeader}" />
+                            <StackPanel Spacing="5">
+                                <TextBlock Text="板载层" Style="{StaticResource CaptionTextBlockStyle}"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <ComboBox x:Name="LayerBox" HorizontalAlignment="Stretch"
+                                          SelectionChanged="LayerBox_SelectionChanged" />
+                            </StackPanel>
+                            <Border Height="1" Background="{ThemeResource CardStrokeColorDefaultBrush}" />
+                            <Button Content="恢复当前键" HorizontalAlignment="Stretch" Click="RestoreKey_Click" />
+                            <Button Content="恢复全部按键" HorizontalAlignment="Stretch" Click="RestoreAll_Click" />
+                            <Border Height="1" Background="{ThemeResource CardStrokeColorDefaultBrush}" />
+                            <Button HorizontalAlignment="Stretch" Click="Calibrate_Click">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <FontIcon Glyph="&#xE9E9;" FontSize="14" />
+                                    <TextBlock Text="行程校准" />
+                                </StackPanel>
+                            </Button>
+                            <TextBlock Text="基于 0.1 mm 磁轴精度"
+                                       Style="{StaticResource CaptionTextBlockStyle}"
+                                       Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <Border Style="{StaticResource VkCard}">
+                    <StackPanel Spacing="14">
+                        <Grid>
+                            <StackPanel Orientation="Horizontal" Spacing="12">
+                                <controls:Segmented x:Name="WorkspaceSegment"
+                                                    SelectionChanged="WorkspaceSegment_SelectionChanged"
+                                                    VerticalAlignment="Center" />
+                                <TextBlock x:Name="SelectedKeyLabel"
+                                           VerticalAlignment="Center"
+                                           FontWeight="SemiBold" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                                <TextBlock x:Name="CapturedComboText"
+                                           Text="未选择组合键"
+                                           VerticalAlignment="Center"
+                                           FontFamily="Consolas"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <Button x:Name="ApplyComboButton"
+                                        Content="应用"
+                                        Click="ApplyCombo_Click" />
+                                <Button x:Name="CaptureComboButton"
+                                        Click="CaptureCombo_Click"
+                                        KeyDown="CaptureComboButton_KeyDown">
+                                    <StackPanel Orientation="Horizontal" Spacing="7">
+                                        <FontIcon Glyph="&#xE7C3;" FontSize="13" />
+                                        <TextBlock Text="按下录制" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                        </Grid>
+                        <Border Height="1" Background="{ThemeResource CardStrokeColorDefaultBrush}" />
+                        <Grid ColumnSpacing="14">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="118" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="218" />
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Spacing="6">
+                                <TextBlock Text="字符分类" Style="{StaticResource CaptionTextBlockStyle}"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <ListView x:Name="CharacterCategoryList"
+                                          SelectionMode="Single"
+                                          SelectionChanged="CharacterCategoryList_SelectionChanged">
+                                    <ListViewItem Content="基本字符" Tag="basic" />
+                                    <ListViewItem Content="扩展字符" Tag="extended" />
+                                    <ListViewItem Content="特殊字符" Tag="special" />
+                                </ListView>
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="1" Spacing="8">
+                                <TextBlock x:Name="CategoryHeader" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                <GridView x:Name="FunctionGrid"
+                                          SelectionMode="Multiple"
+                                          IsMultiSelectCheckBoxEnabled="False"
+                                          SelectionChanged="FunctionGrid_SelectionChanged"
+                                          MinHeight="214">
+                                    <GridView.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Background="{ThemeResource ControlFillColorDefaultBrush}"
+                                                    BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+                                                    BorderThickness="1"
+                                                    CornerRadius="4"
+                                                    MinHeight="40"
+                                                    Padding="6,5">
+                                                <TextBlock Text="{Binding Display}"
+                                                           HorizontalAlignment="Center"
+                                                           VerticalAlignment="Center"
+                                                           TextTrimming="CharacterEllipsis" />
+                                            </Border>
+                                        </DataTemplate>
+                                    </GridView.ItemTemplate>
+                                    <GridView.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <ItemsWrapGrid Orientation="Horizontal"
+                                                           MaximumRowsOrColumns="6"
+                                                           ItemWidth="96"
+                                                           ItemHeight="52" />
+                                        </ItemsPanelTemplate>
+                                    </GridView.ItemsPanel>
+                                    <GridView.ItemContainerStyle>
+                                        <Style TargetType="GridViewItem">
+                                            <Setter Property="Margin" Value="0,0,6,6" />
+                                            <Setter Property="Padding" Value="0" />
+                                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                            <Setter Property="VerticalContentAlignment" Value="Stretch" />
+                                        </Style>
+                                    </GridView.ItemContainerStyle>
+                                </GridView>
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="2" Spacing="9">
+                                <Grid>
+                                    <TextBlock Text="宏录制" Style="{StaticResource VkSectionHeader}" />
+                                    <TextBlock x:Name="MacroCountText"
+                                               Style="{StaticResource CaptionTextBlockStyle}"
+                                               HorizontalAlignment="Right" />
+                                </Grid>
+                                <Grid Height="138">
+                                    <ListBox x:Name="KeyboardMacroList"
+                                             SelectionChanged="KeyboardMacroList_SelectionChanged">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <Grid ColumnSpacing="8">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <StackPanel Spacing="2">
+                                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                                                        <TextBlock Text="{Binding Summary}"
+                                                                   Style="{StaticResource CaptionTextBlockStyle}"
+                                                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                                    </StackPanel>
+                                                    <CheckBox Grid.Column="1"
+                                                              IsChecked="{Binding IsSelected, Mode=OneWay}"
+                                                              IsHitTestVisible="False"
+                                                              VerticalAlignment="Center" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                    <TextBlock x:Name="KeyboardMacroEmptyText"
+                                               Text="暂无宏，点击下方“录制新宏”。"
+                                               HorizontalAlignment="Center"
+                                               VerticalAlignment="Center"
+                                               TextWrapping="Wrap"
+                                               TextAlignment="Center"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                </Grid>
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Button Content="录制新宏" Click="RecordMacro_Click" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+
+            <StackPanel x:Name="MouseRoot" Spacing="16" Visibility="Collapsed">
+                <Grid ColumnSpacing="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="340" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <Border Style="{StaticResource VkCard}" Padding="0">
+                        <Grid Background="{ThemeResource LayerFillColorDefaultBrush}" MinHeight="360">
+                            <Canvas x:Name="KeyCanvas" />
+                        </Grid>
+                    </Border>
+
+                    <Border Grid.Column="1" Style="{StaticResource VkCard}">
+                        <StackPanel Spacing="12">
+                            <TextBlock x:Name="SelectedTitle" Style="{StaticResource BodyStrongTextBlockStyle}" FontSize="16" />
+                            <TextBlock x:Name="SelectedCurrent" Style="{StaticResource CaptionTextBlockStyle}"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <Border Height="1" Background="{ThemeResource CardStrokeColorDefaultBrush}" />
+
+                            <TextBlock Text="功能类型" Style="{StaticResource CaptionTextBlockStyle}"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <controls:Segmented x:Name="TypeSegment"
+                                                SelectionChanged="TypeSegment_SelectionChanged"
+                                                HorizontalAlignment="Left" />
+
+                            <StackPanel x:Name="FunctionPanel" Spacing="6">
+                                <TextBlock Text="功能" Style="{StaticResource CaptionTextBlockStyle}"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <ComboBox x:Name="FunctionBox" HorizontalAlignment="Left" MinWidth="220"
+                                          SelectionChanged="FunctionBox_SelectionChanged" />
+                            </StackPanel>
+
+                            <StackPanel x:Name="KeyboardExtra" Spacing="8" Visibility="Collapsed">
+                                <TextBlock Text="组合键" Style="{StaticResource CaptionTextBlockStyle}"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Button x:Name="CaptureButton" Content="录制按键" Click="CaptureKey_Click"
+                                            KeyDown="CaptureButton_KeyDown" />
+                                    <Button x:Name="CancelCaptureButton" Content="取消"
+                                            Click="CancelCapture_Click" Visibility="Collapsed" />
+                                    <TextBlock x:Name="CapturedKeyText" VerticalAlignment="Center"
+                                               FontFamily="Consolas" FontWeight="SemiBold" />
+                                </StackPanel>
+                            </StackPanel>
+
+                            <StackPanel x:Name="MacroExtra" Spacing="8" Visibility="Collapsed">
+                                <TextBlock Text="宏" Style="{StaticResource CaptionTextBlockStyle}"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <ComboBox x:Name="MacroBox" MinWidth="180" />
+                                    <Button Content="录制新宏" Click="RecordMacro_Click" />
+                                </StackPanel>
+                            </StackPanel>
+                            <StackPanel x:Name="DpiExtra" Spacing="8" Visibility="Collapsed">
+                                <TextBlock Text="DPI 动作" Style="{StaticResource CaptionTextBlockStyle}"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <ComboBox x:Name="DpiActionBox" MinWidth="160" />
+                            </StackPanel>
+
+                            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
+                                <Button x:Name="WriteDeviceButton" Content="写入设备"
+                                        Style="{StaticResource AccentButtonStyle}" Click="Write_Click" />
+                                <Button Content="恢复默认" Click="Reset_Click" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <Border Style="{StaticResource VkCard}">
+                    <StackPanel Spacing="10">
+                        <TextBlock Text="按键一览" Style="{StaticResource VkSectionHeader}" />
+                        <ListView x:Name="KeyList" SelectionMode="Single"
+                                  SelectionChanged="KeyList_SelectionChanged" MaxHeight="360">
+                            <ListView.ItemContainerStyle>
+                                <Style TargetType="ListViewItem">
+                                    <Setter Property="MinHeight" Value="36" />
+                                    <Setter Property="Padding" Value="0" />
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                </Style>
+                            </ListView.ItemContainerStyle>
+                            <ListView.Header>
+                                <Grid Padding="12,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="120" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="120" />
+                                        <ColumnDefinition Width="90" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="按键" Style="{StaticResource CaptionTextBlockStyle}"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    <TextBlock Grid.Column="1" Text="当前功能"
+                                               Style="{StaticResource CaptionTextBlockStyle}"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    <TextBlock Grid.Column="2" Text="可改"
+                                               Style="{StaticResource CaptionTextBlockStyle}"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                </Grid>
+                            </ListView.Header>
+                        </ListView>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </StackPanel>
+        </Grid>
+    </ScrollViewer>
+</Page>

@@ -1,0 +1,210 @@
+<Page
+    x:Class="VkDriver.App.Views.PerformancePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:VkDriver.App.Controls">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <Grid MaxWidth="1240" Margin="{StaticResource VkPageMargin}" HorizontalAlignment="Stretch">
+        <StackPanel Spacing="18">
+            <StackPanel Orientation="Horizontal" Spacing="12">
+                <TextBlock x:Name="PageTitle" Text="性能设置" Style="{StaticResource VkPageTitle}" />
+                <Border Style="{StaticResource VkChip}" VerticalAlignment="Center" Margin="0,4,0,0"
+                        Visibility="Collapsed">
+                    <TextBlock x:Name="DeviceChip" Style="{StaticResource VkChipText}" />
+                </Border>
+            </StackPanel>
+
+            <InfoBar x:Name="StatusBar" IsOpen="False" IsClosable="True" />
+
+            <Grid x:Name="KeyboardPerformanceRoot" ColumnSpacing="18" RowSpacing="18">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <Border Style="{StaticResource VkCard}" MinHeight="286">
+                    <StackPanel Spacing="16">
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="休眠设置" Style="{StaticResource VkSectionHeader}" />
+                            <TextBlock Text="键盘无操作达到设定时间后自动进入休眠。设置为 0 时永不休眠。"
+                                       Style="{StaticResource CaptionTextBlockStyle}"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+                        <controls:Segmented x:Name="SleepConnectionSegment"
+                                            SelectionChanged="SleepConnectionSegment_SelectionChanged" />
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <NumberBox x:Name="SleepMinutesBox"
+                                       Minimum="0"
+                                       Maximum="1440"
+                                       Value="120"
+                                       SmallChange="10"
+                                       SpinButtonPlacementMode="Compact" />
+                            <TextBlock Grid.Column="1" Text="分钟" VerticalAlignment="Center"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </Grid>
+                        <Button x:Name="ApplySleepButton"
+                                Content="确认并应用休眠时间"
+                                HorizontalAlignment="Left"
+                                Style="{StaticResource AccentButtonStyle}"
+                                Click="ApplySleep_Click" />
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Column="1" Style="{StaticResource VkCard}" MinHeight="286">
+                    <StackPanel Spacing="16">
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="按键消抖" Style="{StaticResource VkSectionHeader}" />
+                            <TextBlock Text="适当增加消抖时间可提高机械触点稳定性。"
+                                       Style="{StaticResource CaptionTextBlockStyle}"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+                        <Grid>
+                            <TextBlock Text="消抖等级" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            <TextBlock x:Name="DebounceValueText" Text="3"
+                                       HorizontalAlignment="Right"
+                                       FontFamily="Consolas"
+                                       FontSize="20"
+                                       FontWeight="SemiBold" />
+                        </Grid>
+                        <Slider x:Name="DebounceSlider"
+                                Minimum="1"
+                                Maximum="10"
+                                StepFrequency="1"
+                                Value="3"
+                                TickFrequency="1"
+                                TickPlacement="Outside"
+                                SnapsTo="StepValues"
+                                ValueChanged="DebounceSlider_ValueChanged" />
+                        <Grid>
+                            <TextBlock Text="1 · 极速响应" Style="{StaticResource CaptionTextBlockStyle}" />
+                            <TextBlock Text="10 · 最强稳定" Style="{StaticResource CaptionTextBlockStyle}"
+                                       HorizontalAlignment="Right" />
+                        </Grid>
+                        <Button x:Name="ApplyDebounceButton"
+                                Content="确认并应用消抖"
+                                HorizontalAlignment="Left"
+                                Style="{StaticResource AccentButtonStyle}"
+                                Click="ApplyDebounce_Click" />
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Row="1" Grid.ColumnSpan="2" Style="{StaticResource VkCard}">
+                    <Grid ColumnSpacing="26">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="连接状态" Style="{StaticResource VkSectionHeader}" />
+                            <TextBlock x:Name="ConnectionSummary" FontSize="18" FontWeight="SemiBold" />
+                            <TextBlock Text="休眠设置会分别保存在 2.4G 与蓝牙两套连接配置中。"
+                                       Style="{StaticResource CaptionTextBlockStyle}"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="26" VerticalAlignment="Center">
+                            <StackPanel Spacing="3">
+                                <TextBlock Text="回报率" Style="{StaticResource CaptionTextBlockStyle}" />
+                                <TextBlock x:Name="ReportRateSummary" FontSize="22" FontWeight="SemiBold" />
+                            </StackPanel>
+                            <StackPanel Spacing="3">
+                                <TextBlock Text="电量" Style="{StaticResource CaptionTextBlockStyle}" />
+                                <TextBlock x:Name="BatterySummary" FontSize="22" FontWeight="SemiBold" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <Grid x:Name="MousePerformanceRoot" ColumnSpacing="18" RowSpacing="18" Visibility="Collapsed">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <StackPanel Spacing="10">
+                    <TextBlock Text="模式切换" Style="{StaticResource VkSectionHeader}" />
+                    <Grid x:Name="PresetGrid" ColumnSpacing="10" RowSpacing="10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                    </Grid>
+                </StackPanel>
+
+                <Border Grid.Column="1" Style="{StaticResource VkCard}" Padding="20">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Spacing="10">
+                            <TextBlock Text="续航预估" Style="{StaticResource VkSectionHeader}" />
+                            <TextBlock x:Name="BatteryMode" FontSize="13"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <TextBlock x:Name="BatteryHours" FontSize="38" FontWeight="SemiBold" />
+                            <TextBlock x:Name="BatteryRange" FontSize="14"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <TextBlock Text="回报率、扫描率与增强模式会共同影响续航。"
+                                       TextWrapping="Wrap"
+                                       MaxWidth="330"
+                                       FontSize="11"
+                                       Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                        </StackPanel>
+                        <Grid Grid.Column="1" Width="92" VerticalAlignment="Center">
+                            <Border Width="58" Height="108" CornerRadius="12"
+                                    BorderThickness="3" BorderBrush="{StaticResource VkAccentBrush}"
+                                    Background="{ThemeResource ControlFillColorSecondaryBrush}" />
+                            <Border Width="24" Height="7" CornerRadius="3"
+                                    Background="{StaticResource VkAccentBrush}"
+                                    VerticalAlignment="Top" Margin="0,-9,0,0" />
+                            <Border x:Name="BatteryFill" Width="44" Height="82" CornerRadius="8"
+                                    Background="{StaticResource VkAccentBrush}"
+                                    VerticalAlignment="Bottom" Margin="0,0,0,12" />
+                        </Grid>
+                    </Grid>
+                </Border>
+
+                <Border Grid.Row="1" Style="{StaticResource VkCard}">
+                    <StackPanel Spacing="14">
+                        <TextBlock Text="按键扫描率" Style="{StaticResource VkSectionHeader}" />
+                        <TextBlock Text="提高扫描率可降低按键响应间隔，也会增加一定功耗。"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                   TextWrapping="Wrap" />
+                        <controls:Segmented x:Name="ScanSegment"
+                                            SelectionChanged="ScanSegment_SelectionChanged" />
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource VkCard}">
+                    <StackPanel Spacing="14">
+                        <TextBlock Text="回报率" Style="{StaticResource VkSectionHeader}" />
+                        <TextBlock Text="提高设备与电脑的通信频率可降低指针延迟。"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                   TextWrapping="Wrap" />
+                        <ComboBox x:Name="ReportRateBox" MinWidth="220" HorizontalAlignment="Left"
+                                  SelectionChanged="ReportRateBox_SelectionChanged" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </StackPanel>
+        </Grid>
+    </ScrollViewer>
+</Page>
