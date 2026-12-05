@@ -61,8 +61,8 @@ public static class RongYuanBindingCodec
         ["播放/暂停"] = [2, 0, 0, 205],
         ["上一曲"] = [2, 0, 0, 182],
         ["下一曲"] = [2, 0, 0, 181],
-        ["计算器"] = [2, 1, 0, 146],
-        ["邮件"] = [2, 1, 0, 138],
+        ["计算器"] = [2, 0, 1, 146],
+        ["邮件"] = [2, 0, 1, 138],
     };
 
     private static readonly Dictionary<string, byte> HidByName = new(StringComparer.OrdinalIgnoreCase)

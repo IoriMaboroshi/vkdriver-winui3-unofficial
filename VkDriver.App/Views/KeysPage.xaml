@@ -301,6 +301,13 @@
             </StackPanel>
 
             <StackPanel x:Name="MouseRoot" Spacing="16" Visibility="Collapsed">
+                <InfoBar x:Name="M2SafeWriteNotice"
+                         IsOpen="False"
+                         IsClosable="False">
+                    <InfoBar.ActionButton>
+                        <Button Content="打开设置" Click="OpenM2SafeWriteSettings_Click" />
+                    </InfoBar.ActionButton>
+                </InfoBar>
                 <Grid ColumnSpacing="16">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="340" />
@@ -363,7 +370,7 @@
                             <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
                                 <Button x:Name="WriteDeviceButton" Content="写入设备"
                                         Style="{StaticResource AccentButtonStyle}" Click="Write_Click" />
-                                <Button Content="恢复默认" Click="Reset_Click" />
+                                <Button x:Name="ResetAllBindingsButton" Content="恢复默认" Click="Reset_Click" />
                             </StackPanel>
                         </StackPanel>
                     </Border>

@@ -20,6 +20,7 @@ public sealed class AppSettings
     public int LanguageIndex { get; set; }
     public string? LastDeviceId { get; set; }
     public bool ShowMica { get; set; } = true;
+    public bool EnableExperimentalM2ProKeyWrites { get; set; }
 
     private static AppSettings? _current;
     public static AppSettings Current => _current ??= Load();

@@ -9,14 +9,20 @@ namespace VkDriver.App.Devices;
 /// Provider for devices speaking the RongYuan feature protocol
 /// (M5 / M5 Pro, MAG75 MAX, VK keyboards).
 /// </summary>
-public sealed class RongYuanProvider : IDeviceProvider, IDeviceSummaryProvider, IScreenClockProvider
+public sealed class RongYuanProvider :
+    IDeviceProvider,
+    IDeviceSummaryProvider,
+    IScreenClockProvider,
+    IM2ProSideKeyWriter
 {
     private const long MaxLogBytes = 4 * 1024 * 1024;
     public const string Legacy64KeyWriteDisabledMessage =
-        "为修复 legacy64 设备（正式支持型号中的 M2 Pro）按键配置风险，" +
-        "0.1.2 已暂时停用侧键/按键硬件写入。" +
-        "请使用原版驱动恢复按键配置，等待后续安全验证版本。";
+        "M2 Pro 的通用按键写入仍处于停用状态。可在“设置”中启用实验性安全侧键写入，" +
+        "该模式只允许逐个写入侧键，并会执行单帧严格 ACK 校验。";
     private static readonly object LogFileGate = new();
+    private static readonly HashSet<string> ConflictingDriverProcesses = new(
+        ["DeviceDriver", "Valkyrie Driver", "iot_manager_rs", "common_hid_rs", "keyboard_monitor_service"],
+        StringComparer.OrdinalIgnoreCase);
     private readonly HidSharpTransport _transport;
     private readonly SemaphoreSlim _hardwareCommandGate = new(1, 1);
     private readonly SemaphoreSlim _mouseQueryGate = new(1, 1);
@@ -27,6 +33,7 @@ public sealed class RongYuanProvider : IDeviceProvider, IDeviceSummaryProvider, 
     private DeviceState? _state;
     private readonly Lazy<Task<DeviceState>> _initialRead;
     private string? _lastPollLog;
+    private bool _safeSideKeyWriteFaulted;
 
     public RongYuanProvider(DeviceModel model, HidSharpTransport transport)
     {
@@ -46,6 +53,23 @@ public sealed class RongYuanProvider : IDeviceProvider, IDeviceSummaryProvider, 
     public DeviceModel Model { get; }
     public bool IsConnected { get; private set; }
     public DeviceState? CachedState => _state;
+    public bool IsSideKeyWriteEnabled =>
+        Model.Id == DeviceModel.M2Pro.Id &&
+        Model.Protocol == "legacy64" &&
+        AppSettings.Current.EnableExperimentalM2ProKeyWrites;
+    public bool IsSideKeyWriteLocked
+    {
+        get
+        {
+            if (Model.Id != DeviceModel.M2Pro.Id ||
+                Model.Protocol != "legacy64")
+                return false;
+            if (_safeSideKeyWriteFaulted)
+                return true;
+            try { return M2ProKeyWriteJournal.HasUnresolvedAttempt(Model.Id); }
+            catch { return true; }
+        }
+    }
     public event EventHandler<DeviceState>? StateChanged;
     public event EventHandler<bool>? ConnectionChanged;
 
@@ -827,6 +851,7 @@ public sealed class RongYuanProvider : IDeviceProvider, IDeviceSummaryProvider, 
 
     private bool WriteConfigWithRetry(byte[] frame, string operation, CancellationToken ct)
     {
+        EnsureM2HardwareWriteAllowed();
         for (var attempt = 1; attempt <= 3; attempt++)
         {
             ct.ThrowIfCancellationRequested();
@@ -971,6 +996,7 @@ public sealed class RongYuanProvider : IDeviceProvider, IDeviceSummaryProvider, 
         CancellationToken ct,
         bool checkCanSend = true)
     {
+        EnsureM2HardwareWriteAllowed();
         if (checkCanSend && !WaitForCanSend())
             throw new IOException($"{operation} failed: receiver is not ready.");
         if (!_transport.ExchangeLegacy64Feature(report, out var reply))
@@ -1041,6 +1067,259 @@ public sealed class RongYuanProvider : IDeviceProvider, IDeviceSummaryProvider, 
             _hardwareCommandGate.Release();
         }
     }
+
+    public async Task<string> WriteSideKeyOnceAsync(
+        string keyId,
+        string function,
+        CancellationToken ct = default)
+    {
+        if (Model.Id != DeviceModel.M2Pro.Id || Model.Protocol != "legacy64")
+            throw new NotSupportedException("安全侧键写入仅适用于 M2 Pro。");
+        if (!IsSideKeyWriteEnabled)
+            throw new NotSupportedException("请先在“设置”中启用 M2 Pro 实验性安全侧键写入。");
+        if (IsSideKeyWriteLocked)
+            throw new InvalidOperationException(
+                "M2 Pro 安全写入已锁定。请断开接收器，使用官方驱动恢复后，" +
+                "再在“设置”中清除安全写入锁。");
+        if (keyId is not ("side1" or "side2"))
+            throw new NotSupportedException("M2 Pro 安全模式只允许写入前进键或后退键。");
+        if (_state == null)
+            throw new InvalidOperationException("设备尚未连接。");
+
+        var preferences = DevicePreferencesStore.Get(Model.Id);
+        preferences.Macros = NormalizeMacroSlots(preferences.Macros);
+        if (!M2ProSafeKeyPolicy.TryEncode(
+                function,
+                preferences.Macros,
+                out var target,
+                out var error))
+            throw new InvalidOperationException(error);
+        if (!RongYuanBindingCodec.TryGetLegacy64MatrixIndex(keyId, out var matrixIndex))
+            throw new NotSupportedException("当前侧键没有可用的硬件槽位。");
+
+        var previousFunction =
+            _state.Keys.FirstOrDefault(key => key.KeyId == keyId)?.Function ?? "未知";
+        var beginFrame = RongYuanProtocol.Legacy64BeginConfig();
+        var keyFrame = RongYuanProtocol.Legacy64KeyBinding(matrixIndex, target);
+        ValidateSafeSideKeyFrames(
+            keyId,
+            matrixIndex,
+            target,
+            beginFrame,
+            keyFrame);
+
+        await _hardwareCommandGate.WaitAsync(ct);
+        M2ProKeyWriteJournal? journal = null;
+        var hardwareAttemptStarted = false;
+        try
+        {
+            if (!IsSideKeyWriteEnabled)
+                throw new NotSupportedException(
+                    "M2 Pro 实验性安全侧键写入已在操作期间关闭。");
+            if (IsSideKeyWriteLocked)
+                throw new InvalidOperationException(
+                    "M2 Pro 安全写入已锁定，本次操作已取消。");
+            if (HasConflictingDriverProcess())
+                throw new IOException(
+                    "检测到 Valkyrie 官方驱动进程正在运行。为避免争抢 HID，尚未发送任何写入帧。");
+            journal = M2ProKeyWriteJournal.Create(
+                Model.Id,
+                keyId,
+                function,
+                previousFunction,
+                target,
+                beginFrame,
+                keyFrame);
+            var activeJournal = journal;
+            await Task.Run(() =>
+            {
+                ct.ThrowIfCancellationRequested();
+                if (!WaitForCanSend())
+                    throw new IOException("M2 Pro 接收器当前不接受配置，尚未发送按键帧。");
+
+                activeJournal.Advance("begin-sending");
+                ct.ThrowIfCancellationRequested();
+                hardwareAttemptStarted = true;
+                ExchangeLegacy64CommandOnce(beginFrame, "begin safe side-key write");
+                activeJournal.Advance("begin-acknowledged");
+                Wait(ct, 80);
+
+                ct.ThrowIfCancellationRequested();
+                activeJournal.Advance("frame-sending");
+                ExchangeLegacy64CommandOnce(
+                    keyFrame,
+                    $"safe side-key write {keyId} matrix={matrixIndex}");
+                activeJournal.Advance("frame-acknowledged");
+
+                var status = Poll();
+                if (!status.IsValid)
+                    throw new IOException(
+                        "按键 ACK 已通过，但接收器随后未返回有效状态；已按失败锁定。");
+
+                var keys = _state.Keys.Select(key => key.KeyId == keyId
+                    ? key with { Function = function }
+                    : key).ToList();
+                _state = _state with { Keys = keys };
+                preferences.KeyBindings[keyId] = function;
+                DevicePreferencesStore.Save(Model.Id, preferences);
+                activeJournal.Advance("completed");
+                try { StateChanged?.Invoke(this, _state); }
+                catch (Exception ex)
+                {
+                    Log($"safe side-key state notification failed: {ex.GetType().Name}: {ex.Message}");
+                }
+                Log(
+                    $"safe side-key ok id={keyId} matrix={matrixIndex} " +
+                    $"target={Convert.ToHexString(target)} journal={activeJournal.FileName}");
+            }, ct);
+            return activeJournal.Path;
+        }
+        catch (Exception ex)
+        {
+            if (journal == null)
+                throw;
+            if (hardwareAttemptStarted)
+            {
+                _safeSideKeyWriteFaulted = true;
+                try
+                {
+                    journal.Advance(
+                        "faulted",
+                        $"{ex.GetType().Name}: {ex.Message}");
+                }
+                catch
+                {
+                }
+                Log(
+                    $"safe side-key FAULT id={keyId} matrix={matrixIndex} " +
+                    $"{ex.GetType().Name}: {ex.Message} journal={journal.FileName}");
+                throw new IOException(
+                    "M2 Pro 安全写入未完成，已锁定全部 M2 硬件写入。" +
+                    "请断开接收器并使用官方驱动恢复，详细记录见：" +
+                    journal.Path,
+                    ex);
+            }
+
+            try { journal.Advance("aborted", $"{ex.GetType().Name}: {ex.Message}"); }
+            catch { }
+            Log(
+                $"safe side-key aborted id={keyId} {ex.GetType().Name}: {ex.Message} " +
+                $"journal={journal.FileName}");
+            throw;
+        }
+        finally
+        {
+            _hardwareCommandGate.Release();
+        }
+    }
+
+    public bool ResetSideKeyWriteLock()
+    {
+        if (Model.Id != DeviceModel.M2Pro.Id)
+            return false;
+        if (!_hardwareCommandGate.Wait(0))
+            return false;
+        try
+        {
+            if (!M2ProKeyWriteJournal.AbandonUnresolved(
+                    Model.Id,
+                    "用户确认已使用官方驱动恢复并清除安全写入锁。"))
+                return false;
+            _safeSideKeyWriteFaulted = false;
+            return true;
+        }
+        finally
+        {
+            _hardwareCommandGate.Release();
+        }
+    }
+
+    private byte[] ExchangeLegacy64CommandOnce(byte[] frame, string operation)
+    {
+        if (!_transport.ExchangeLegacy64Feature(frame, out var reply))
+        {
+            var detail = _transport.LastLegacy64FeatureError;
+            throw new IOException(
+                string.IsNullOrWhiteSpace(detail)
+                    ? $"{operation} failed: receiver returned no ACK."
+                    : $"{operation} failed: {detail}");
+        }
+        if (!RongYuanProtocol.TryValidateLegacy64CommandAck(
+                frame,
+                reply,
+                out var ackError))
+            throw new IOException($"{operation} failed: {ackError}");
+        Log(
+            $"{operation} request={Convert.ToHexString(frame.AsSpan(0, 11))} " +
+            $"ack={Convert.ToHexString(reply.AsSpan(0, Math.Min(12, reply.Length)))}");
+        return reply;
+    }
+
+    private static void ValidateSafeSideKeyFrames(
+        string keyId,
+        int matrixIndex,
+        ReadOnlySpan<byte> target,
+        ReadOnlySpan<byte> beginFrame,
+        ReadOnlySpan<byte> keyFrame)
+    {
+        var expectedMatrixIndex = keyId switch
+        {
+            "side1" => 4,
+            "side2" => 3,
+            _ => -1,
+        };
+        if (expectedMatrixIndex < 0 || matrixIndex != expectedMatrixIndex)
+            throw new InvalidOperationException("M2 Pro 安全写入的侧键槽位不匹配。");
+        if (target.Length != 4 || (target[0] & 0x80) != 0)
+            throw new InvalidOperationException("M2 Pro 安全写入目标字节未通过校验。");
+        if (beginFrame.Length < 5 || beginFrame[4] != 0x01)
+            throw new InvalidOperationException("M2 Pro 配置开始帧未通过校验。");
+        if (keyFrame.Length < 11 ||
+            keyFrame[0] != 0x03 ||
+            keyFrame[4] != 0x20 ||
+            keyFrame[6] != matrixIndex * 4)
+            throw new InvalidOperationException("M2 Pro 按键帧头或槽位未通过校验。");
+        for (var index = 0; index < target.Length; index++)
+        {
+            if (keyFrame[7 + index] != target[index])
+                throw new InvalidOperationException("M2 Pro 按键帧目标字节未通过校验。");
+        }
+    }
+
+    private static bool HasConflictingDriverProcess()
+    {
+        try
+        {
+            foreach (var process in System.Diagnostics.Process.GetProcesses())
+            {
+                using (process)
+                {
+                    string name;
+                    try { name = process.ProcessName; }
+                    catch { continue; }
+                    if (ConflictingDriverProcesses.Contains(name))
+                        return true;
+                }
+            }
+            return false;
+        }
+        catch
+        {
+            return true;
+        }
+    }
+
+    private void EnsureM2HardwareWriteAllowed()
+    {
+        if (Model.Id != DeviceModel.M2Pro.Id ||
+            Model.Protocol != "legacy64")
+            return;
+        if (IsSideKeyWriteLocked)
+            throw new InvalidOperationException(
+                "M2 Pro 安全写入已锁定，所有 M2 硬件写入均已阻止。" +
+                "请断开接收器并使用官方驱动恢复，再在“设置”中清除安全锁。");
+    }
+
     public Task SetLightAsync(LightState state, CancellationToken ct = default) => Task.CompletedTask;
     public Task SetScreenAsync(ScreenState state, CancellationToken ct = default)
     {
@@ -1102,6 +1381,7 @@ public sealed class RongYuanProvider : IDeviceProvider, IDeviceSummaryProvider, 
         IProgress<double>? progress,
         CancellationToken ct)
     {
+        EnsureM2HardwareWriteAllowed();
         var delay = Math.Clamp(frameDelayMs, 0, byte.MaxValue);
         if (Model.Protocol == "legacy64")
         {
@@ -1247,6 +1527,7 @@ public sealed class RongYuanProvider : IDeviceProvider, IDeviceSummaryProvider, 
         CancellationToken ct) =>
         Task.Run(() =>
         {
+            EnsureM2HardwareWriteAllowed();
             var sent = false;
             for (var attempt = 1; attempt <= 3; attempt++)
             {
@@ -1316,6 +1597,7 @@ public sealed class RongYuanProvider : IDeviceProvider, IDeviceSummaryProvider, 
         await _hardwareCommandGate.WaitAsync(ct);
         try
         {
+            EnsureM2HardwareWriteAllowed();
             await Task.Run(() =>
             {
                 ct.ThrowIfCancellationRequested();

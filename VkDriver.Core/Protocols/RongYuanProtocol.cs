@@ -336,6 +336,54 @@ public static class RongYuanProtocol
         return f;
     }
 
+    public static bool TryValidateLegacy64CommandAck(
+        ReadOnlySpan<byte> request,
+        ReadOnlySpan<byte> response,
+        out string error)
+    {
+        error = "";
+        if (request.Length < 6)
+        {
+            error = "请求帧长度不足，无法核对 ACK。";
+            return false;
+        }
+        if (response.Length < 6)
+        {
+            error = $"ACK 长度不足：收到 {response.Length} 字节，至少需要 6 字节。";
+            return false;
+        }
+        if (response[0] != 0x03 || response[1] != 0x50)
+        {
+            error =
+                $"ACK 头不匹配：{Convert.ToHexString(response[..Math.Min(6, response.Length)])}。";
+            return false;
+        }
+        if (response[2] != 0)
+        {
+            error = response[2] switch
+            {
+                1 => "接收器返回状态 1（忙或暂未就绪）。",
+                2 => "接收器返回状态 2（暂未就绪或拒绝）。",
+                _ => $"接收器返回未知状态 {response[2]}。",
+            };
+            return false;
+        }
+        if (response[3] != 0x0B)
+        {
+            error = $"ACK 长度标记不匹配：期望 0x0B，实际 0x{response[3]:X2}。";
+            return false;
+        }
+        if (response[4] != request[4] || response[5] != request[5])
+        {
+            error =
+                "ACK 命令回显不匹配：" +
+                $"期望 0x{request[4]:X2} 0x{request[5]:X2}，" +
+                $"实际 0x{response[4]:X2} 0x{response[5]:X2}。";
+            return false;
+        }
+        return true;
+    }
+
     /// <summary>Enable or disable automatic screen-menu cycling (0x2F).</summary>
     public static byte[] ScreenMenu(bool enabled, byte interval)
     {

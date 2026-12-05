@@ -129,7 +129,12 @@ public sealed partial class KeysPage : Page, IDeviceAware
         if (_device != null) _device.StateChanged -= OnStateChanged;
         var generation = ++_loadGeneration;
         _device = device;
-        if (device == null) return;
+        if (device == null)
+        {
+            M2SafeWriteNotice.IsOpen = false;
+            return;
+        }
+        RefreshM2SafeWriteNotice(device);
 
         try
         {
@@ -176,7 +181,12 @@ public sealed partial class KeysPage : Page, IDeviceAware
             Render();
             if (_isKeyboard) LoadSelectedBindingIntoEditor(_selectedKeyboardKeyId);
             var warnings = new List<string>();
-            if (device.Model.Protocol == "legacy64")
+            var safeWriter = device as IM2ProSideKeyWriter;
+            if (safeWriter is { IsSideKeyWriteLocked: true })
+                warnings.Add(
+                    "M2 Pro 安全写入已锁定。请断开接收器并使用官方驱动恢复，再在“设置”中清除安全锁。");
+            else if (device.Model.Protocol == "legacy64" &&
+                     safeWriter is not { IsSideKeyWriteEnabled: true })
                 warnings.Add(RongYuanProvider.Legacy64KeyWriteDisabledMessage);
             if (!string.IsNullOrWhiteSpace(_state.ReadError))
                 warnings.Add(_state.ReadError);
@@ -185,7 +195,20 @@ public sealed partial class KeysPage : Page, IDeviceAware
                 ShowStatus(
                     string.Join(Environment.NewLine, warnings),
                     InfoBarSeverity.Warning,
-                    device.Model.Protocol == "legacy64" ? "按键写入已停用" : "读取受限");
+                    safeWriter is { IsSideKeyWriteLocked: true }
+                        ? "安全写入已锁定"
+                        : safeWriter is { IsSideKeyWriteEnabled: true }
+                            ? "读取受限"
+                            : device.Model.Protocol == "legacy64"
+                            ? "安全写入未启用"
+                            : "读取受限");
+            }
+            else if (safeWriter is { IsSideKeyWriteEnabled: true })
+            {
+                ShowStatus(
+                    "M2 Pro 实验性安全侧键写入已启用：仅支持逐个写入侧键，单帧发送并校验 ACK 头部、长度标记、状态与命令回显。",
+                    InfoBarSeverity.Success,
+                    "安全写入已启用");
             }
         }
         catch (Exception ex)
@@ -1400,6 +1423,12 @@ public sealed partial class KeysPage : Page, IDeviceAware
                 ShowStatus("按键设置已保存到当前应用配置。", InfoBarSeverity.Success);
                 return;
             }
+            if (_device is IM2ProSideKeyWriter safeWriter &&
+                _device.Model.Id == DeviceModel.M2Pro.Id)
+            {
+                await WriteM2ProSideKeyAsync(safeWriter, _selected, function);
+                return;
+            }
             await _device.SetKeyBindingAsync(_selected.KeyId, function);
             ShowStatus("按键设置已写入设备。", InfoBarSeverity.Success);
         }
@@ -1407,6 +1436,141 @@ public sealed partial class KeysPage : Page, IDeviceAware
         {
             ShowStatus(ex.Message, InfoBarSeverity.Error, "按键写入失败");
         }
+    }
+
+    private void RefreshM2SafeWriteNotice(IDeviceProvider device)
+    {
+        if (device is not IM2ProSideKeyWriter writer ||
+            device.Model.Id != DeviceModel.M2Pro.Id)
+        {
+            M2SafeWriteNotice.IsOpen = false;
+            return;
+        }
+
+        M2SafeWriteNotice.IsOpen = true;
+        M2SafeWriteNotice.ActionButton.Visibility = Visibility.Visible;
+        if (writer.IsSideKeyWriteLocked)
+        {
+            M2SafeWriteNotice.Severity = InfoBarSeverity.Error;
+            M2SafeWriteNotice.Title = "安全写入已锁定";
+            M2SafeWriteNotice.Message =
+                "存在未完成或失败的写入记录。请断开接收器并使用官方驱动恢复，然后在“设置”中清除安全锁。";
+        }
+        else if (!writer.IsSideKeyWriteEnabled)
+        {
+            M2SafeWriteNotice.Severity = InfoBarSeverity.Warning;
+            M2SafeWriteNotice.Title = "M2 Pro 按键写入默认停用";
+            M2SafeWriteNotice.Message =
+                "实验性安全模式只允许逐个写入侧键，单帧发送并校验 ACK 头部、长度标记、状态与命令回显。请先在“设置”中启用。";
+        }
+        else
+        {
+            M2SafeWriteNotice.Severity = InfoBarSeverity.Success;
+            M2SafeWriteNotice.Title = "实验性安全侧键写入已启用";
+            M2SafeWriteNotice.Message =
+                "仅支持前进键和后退键；每次写入会保存事务记录并只发送一帧。应用配置自动切换仍不会写入按键。";
+        }
+    }
+
+    private void OpenM2SafeWriteSettings_Click(object sender, RoutedEventArgs e) =>
+        (App.Main as MainWindow)?.NavigateTo("settings");
+
+    private async Task<bool> ConfirmM2ProSideKeyWriteAsync(
+        string keyName,
+        string function,
+        byte[] target)
+    {
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = "M2 Pro 安全侧键写入",
+            Content = new TextBlock
+            {
+                Text =
+                    $"即将写入：{keyName} → {function}\n" +
+                    $"目标字节：{Convert.ToHexString(target)}\n\n" +
+                    "本次只会发送一帧按键配置，不会批量恢复其他按键。\n" +
+                    "若出现左键联动、输入卡死或其他异常，请立即断开接收器并使用官方驱动恢复。",
+                TextWrapping = TextWrapping.Wrap,
+                MaxWidth = 480,
+            },
+            PrimaryButtonText = "继续单帧写入",
+            CloseButtonText = "取消",
+            DefaultButton = ContentDialogButton.Close,
+        };
+        return await dialog.ShowAsync() == ContentDialogResult.Primary;
+    }
+
+    private async Task WriteM2ProSideKeyAsync(
+        IM2ProSideKeyWriter writer,
+        KeyBinding key,
+        string function)
+    {
+        if (key.KeyId is not ("side1" or "side2"))
+        {
+            ShowStatus(
+                "M2 Pro 安全模式只允许写入前进键或后退键。左键、右键、中键和滚轮仍保持只读。",
+                InfoBarSeverity.Warning,
+                "该按键不可写入");
+            return;
+        }
+        if (writer.IsSideKeyWriteLocked)
+        {
+            ShowStatus(
+                "M2 Pro 安全写入已锁定。请断开接收器并使用官方驱动恢复，再在“设置”中清除安全锁。",
+                InfoBarSeverity.Error,
+                "安全写入已锁定");
+            return;
+        }
+        if (!writer.IsSideKeyWriteEnabled)
+        {
+            ShowStatus(
+                "M2 Pro 按键写入默认停用。请先在“设置”中启用实验性安全侧键写入。",
+                InfoBarSeverity.Warning,
+                "安全写入未启用");
+            return;
+        }
+
+        _preferences ??= App.ApplicationProfiles.GetPreferences(_device!.Model.Id);
+        if (!M2ProSafeKeyPolicy.TryEncode(
+                function,
+                _preferences.Macros,
+                out var target,
+                out var error))
+        {
+            ShowStatus(error, InfoBarSeverity.Error, "功能不安全或不受支持");
+            return;
+        }
+        if (!await ConfirmM2ProSideKeyWriteAsync(key.DisplayName, function, target))
+            return;
+
+        SetM2SafeWriteBusy(true);
+        try
+        {
+            var journalPath = await writer.WriteSideKeyOnceAsync(key.KeyId, function);
+            RefreshM2SafeWriteNotice(_device!);
+            ShowStatus(
+                $"{key.DisplayName} 已按安全模式写入。ACK 已通过，记录：" +
+                $"{System.IO.Path.GetFileName(journalPath)}",
+                InfoBarSeverity.Success,
+                "安全写入完成");
+        }
+        catch (Exception ex)
+        {
+            RefreshM2SafeWriteNotice(_device!);
+            ShowStatus(ex.Message, InfoBarSeverity.Error, "M2 Pro 安全写入失败");
+        }
+        finally
+        {
+            SetM2SafeWriteBusy(false);
+        }
+    }
+
+    private void SetM2SafeWriteBusy(bool busy)
+    {
+        WriteDeviceButton.IsEnabled = !busy;
+        ResetAllBindingsButton.IsEnabled = !busy;
+        KeyList.IsEnabled = !busy;
     }
 
     private async void Reset_Click(object sender, RoutedEventArgs e)
@@ -1427,6 +1591,15 @@ public sealed partial class KeysPage : Page, IDeviceAware
                 App.ApplicationProfiles.CaptureState(_device.Model.Id, _state);
                 Render();
                 ShowStatus("可修改按键已恢复默认并保存到当前应用配置。", InfoBarSeverity.Success);
+                return;
+            }
+            if (_device.Model.Id == DeviceModel.M2Pro.Id &&
+                _device is IM2ProSideKeyWriter)
+            {
+                ShowStatus(
+                    "M2 Pro 安全模式不支持一次性恢复全部按键。请选择侧键后逐个恢复。",
+                    InfoBarSeverity.Warning,
+                    "批量恢复已禁用");
                 return;
             }
             foreach (var key in _state.Keys.Where(item => !item.IsReadOnly))
@@ -1461,6 +1634,15 @@ public sealed partial class KeysPage : Page, IDeviceAware
                 App.ApplicationProfiles.CaptureState(_device.Model.Id, _state);
                 Render();
                 ShowStatus($"{key.DisplayName} 已恢复默认并保存到当前应用配置。", InfoBarSeverity.Success);
+                return;
+            }
+            if (_device.Model.Id == DeviceModel.M2Pro.Id &&
+                _device is IM2ProSideKeyWriter safeWriter)
+            {
+                await WriteM2ProSideKeyAsync(
+                    safeWriter,
+                    key,
+                    DefaultBindingFunction(key));
                 return;
             }
             await _device.SetKeyBindingAsync(id, DefaultBindingFunction(key));

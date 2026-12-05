@@ -16,7 +16,7 @@
 > This is an unofficial community project. It is not affiliated with, authorized by, or endorsed by Valkyrie or its affiliates.
 
 > [!WARNING]
-> As a safety hotfix, `0.1.2` temporarily disables key/side-button hardware writes on legacy64-protocol devices; among officially supported models, this affects M2 Pro. Key values can still be stored in application profiles but are not written to the device. Before upgrading, restore a known-good key configuration with the official driver; if buttons are already cross-triggering, the left button is stuck, or input is unresponsive, stop using this software and disconnect the receiver first.
+> In `0.1.3`, M2 Pro hardware key writes remain disabled by default. An experimental safe side-key write mode can be enabled manually in Settings. It only permits writing one side button at a time and validates the ACK header, length marker, status, and command echo. Hardware key-matrix readback is not available, so a successful ACK does not prove that the left, right, or middle button was left unchanged. If the mouse already shows button cross-triggering, a stuck button, or unresponsive input, do not enable this feature; disconnect the receiver and recover with the official driver first.
 
 ## Overview
 
@@ -34,6 +34,7 @@ Currently supported hardware:
 - DPI slots, LED colors, and report-rate configuration
 - Mouse tuning, sensor settings, sleep, and debounce controls
 - Key remapping, key combinations, and macro recording
+- Experimental M2 Pro safe side-key writes (disabled by default, one key per single frame)
 - Magnetic-switch tuning, RT, DKS, MT, TGL, SnapKey, and related advanced-key modes
 - Receiver-screen clock, image, GIF, monitor, and custom-canvas content
 - Automatic clock synchronization with last/next sync information
@@ -48,7 +49,7 @@ Currently supported hardware:
 | Device | Type | Status |
 |---|---|---|
 | **M5 Pro** | Mouse with a 160×80 receiver screen | Primary support |
-| **M2 Pro** | Mouse with a 128×128 receiver screen | Supported; side-button/key hardware writes are temporarily disabled in `0.1.2` |
+| **M2 Pro** | Mouse with a 128×128 receiver screen | Supported; hardware key writes are disabled by default, with opt-in experimental safe side-key writes |
 | **MAG75 Max** | 79-key magnetic keyboard with rotary knob | Experimental; some advanced functions need more hardware validation |
 
 Support is currently limited to these three devices for a simple reason: the project developer only owns these three models and can therefore use them for development, debugging, and hardware validation. Other models cannot be implemented or verified reliably without physical devices, so they are not currently listed as officially supported hardware.
@@ -108,7 +109,8 @@ Release build:
 ## Known Limitations
 
 - The application cannot reliably share a device with the vendor utility at the same time.
-- Starting with `0.1.2`, key/side-button hardware writes are temporarily disabled on legacy64-protocol devices; among officially supported models, this affects M2 Pro. Key values can still be stored in application profiles but are not written to the device; use the official driver to restore a known-good key configuration.
+- M2 Pro hardware key writes are disabled by default. The experimental safe side-key mode in `0.1.3` only permits writing one forward or back button at a time. It has no hardware key-matrix readback, and a passing ACK check does not prove that the left, right, or middle button matrix was left unchanged. Automatic application-profile switching still does not write M2 key settings.
+- The experimental M2 Pro side-key write path has not completed end-to-end physical button validation. If any input anomaly appears after use, disconnect the receiver immediately and recover with the official driver.
 - Some wireless devices temporarily reject reads or writes while sleeping; wake the device and retry.
 - Magnetic-switch travel calibration generally requires the MAG75 Max to be connected by USB.
 - Complete hardware audio-reactive effects, including music rhythm, are not yet fully implemented.

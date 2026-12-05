@@ -16,9 +16,12 @@ Before installing:
   "Unknown publisher" warning.
 - The application sends low-level HID configuration commands. Incorrect
   settings or interrupted writes may cause unexpected device behavior.
-- VK Driver 0.1.2 temporarily disables key/side-button hardware writes on
-  legacy64 devices (M2 Pro among supported models). Use the official driver
-  to restore a known-good key configuration before upgrading.
+- VK Driver keeps M2 Pro hardware key writes disabled by default. A new
+  experimental side-key write mode can be enabled manually in Settings; it is
+  limited to one side button at a time, validates the device ACK, and cannot
+  read back the hardware matrix. Do not enable it if the mouse already shows
+  button cross-triggering, a stuck button, or unresponsive input. Use the
+  official driver to restore a known-good configuration when needed.
 - Uninstalling keeps user settings in %LOCALAPPDATA%\VkDriver. You can remove
   that folder manually if you want a complete reset.
 
