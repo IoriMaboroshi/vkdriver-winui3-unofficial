@@ -12,10 +12,13 @@ namespace VkDriver.App.Devices;
 public sealed class RongYuanProvider : IDeviceProvider, IDeviceSummaryProvider, IScreenClockProvider
 {
     private const long MaxLogBytes = 4 * 1024 * 1024;
+    public const string Legacy64KeyWriteDisabledMessage =
+        "为修复 legacy64 设备（正式支持型号中的 M2 Pro）按键配置风险，" +
+        "0.1.2 已暂时停用侧键/按键硬件写入。" +
+        "请使用原版驱动恢复按键配置，等待后续安全验证版本。";
     private static readonly object LogFileGate = new();
     private readonly HidSharpTransport _transport;
-    private readonly SemaphoreSlim _screenCommandGate = new(1, 1);
-    private readonly SemaphoreSlim _configCommandGate = new(1, 1);
+    private readonly SemaphoreSlim _hardwareCommandGate = new(1, 1);
     private readonly SemaphoreSlim _mouseQueryGate = new(1, 1);
     private readonly object _pollLock = new();
     private readonly Timer _statusPollTimer;
@@ -74,23 +77,32 @@ public sealed class RongYuanProvider : IDeviceProvider, IDeviceSummaryProvider, 
     {
         if (_state != null) return _state;
 
-        var status = await Task.Run(Poll);
-        if (Model.Protocol != "legacy64")
-            IdentifyDongle();
-
-        // One-shot protocol self-test: switch to slot 5 and confirm via poll.
-        if (Environment.GetEnvironmentVariable("VK_SELFTEST") == "1")
+        RongYuanStatus status;
+        await _hardwareCommandGate.WaitAsync();
+        try
         {
-            IdentifyMouse();
-            var slots = Enumerable.Range(0, Model.DpiSlots)
-                .Select(index => new DpiSlot(index, 50, (80, 160, 200), index == 0))
-                .ToList();
-            WriteDpiState(slots, 0, CancellationToken.None);
-            System.Threading.Thread.Sleep(300);
-            var after = Poll();
-            Log(
-                $"SELFTEST after mode={after.Mode} battery={after.MouseBattery} " +
-                $"online={after.IsMouseOnline}");
+            status = await Task.Run(Poll);
+            if (Model.Protocol != "legacy64")
+                IdentifyDongle();
+
+            // One-shot protocol self-test: switch to slot 5 and confirm via poll.
+            if (Environment.GetEnvironmentVariable("VK_SELFTEST") == "1")
+            {
+                IdentifyMouse();
+                var slots = Enumerable.Range(0, Model.DpiSlots)
+                    .Select(index => new DpiSlot(index, 50, (80, 160, 200), index == 0))
+                    .ToList();
+                WriteDpiState(slots, 0, CancellationToken.None);
+                System.Threading.Thread.Sleep(300);
+                var after = Poll();
+                Log(
+                    $"SELFTEST after mode={after.Mode} battery={after.MouseBattery} " +
+                    $"online={after.IsMouseOnline}");
+            }
+        }
+        finally
+        {
+            _hardwareCommandGate.Release();
         }
 
         var preferences = DevicePreferencesStore.Get(Model.Id);
@@ -178,9 +190,13 @@ public sealed class RongYuanProvider : IDeviceProvider, IDeviceSummaryProvider, 
 
     private async Task RefreshStatusAsync(CancellationToken ct)
     {
-        if (_configCommandGate.CurrentCount == 0 || _screenCommandGate.CurrentCount == 0)
+        if (!await _hardwareCommandGate.WaitAsync(0, ct))
             return;
-        if (Interlocked.Exchange(ref _statusPolling, 1) == 1) return;
+        if (Interlocked.Exchange(ref _statusPolling, 1) == 1)
+        {
+            _hardwareCommandGate.Release();
+            return;
+        }
         try
         {
             var status = await Task.Run(Poll, ct);
@@ -189,14 +205,13 @@ public sealed class RongYuanProvider : IDeviceProvider, IDeviceSummaryProvider, 
         finally
         {
             Interlocked.Exchange(ref _statusPolling, 0);
+            _hardwareCommandGate.Release();
         }
     }
 
     private async Task RefreshStatusInBackgroundAsync()
     {
         if (!IsConnected || _state == null) return;
-        if (_configCommandGate.CurrentCount == 0 || _screenCommandGate.CurrentCount == 0)
-            return;
 
         try
         {
@@ -248,7 +263,7 @@ public sealed class RongYuanProvider : IDeviceProvider, IDeviceSummaryProvider, 
 
         try
         {
-            if (!_configCommandGate.Wait(waitForGate ? 600 : 0)) return;
+            if (!_hardwareCommandGate.Wait(waitForGate ? 600 : 0)) return;
             try
             {
                 if (!WaitForCanSend()) return;
@@ -327,7 +342,7 @@ public sealed class RongYuanProvider : IDeviceProvider, IDeviceSummaryProvider, 
             }
             finally
             {
-                _configCommandGate.Release();
+                _hardwareCommandGate.Release();
             }
         }
         catch
@@ -454,7 +469,7 @@ public sealed class RongYuanProvider : IDeviceProvider, IDeviceSummaryProvider, 
 
     public async Task SetDpiAsync(int index, int value, CancellationToken ct = default)
     {
-        await _configCommandGate.WaitAsync(ct);
+        await _hardwareCommandGate.WaitAsync(ct);
         try
         {
             await Task.Run(() =>
@@ -475,7 +490,7 @@ public sealed class RongYuanProvider : IDeviceProvider, IDeviceSummaryProvider, 
         }
         finally
         {
-            _configCommandGate.Release();
+            _hardwareCommandGate.Release();
         }
     }
 
@@ -484,7 +499,7 @@ public sealed class RongYuanProvider : IDeviceProvider, IDeviceSummaryProvider, 
         (byte R, byte G, byte B) color,
         CancellationToken ct = default)
     {
-        await _configCommandGate.WaitAsync(ct);
+        await _hardwareCommandGate.WaitAsync(ct);
         try
         {
             await Task.Run(() =>
@@ -504,13 +519,13 @@ public sealed class RongYuanProvider : IDeviceProvider, IDeviceSummaryProvider, 
         }
         finally
         {
-            _configCommandGate.Release();
+            _hardwareCommandGate.Release();
         }
     }
 
     public async Task SetCurrentDpiAsync(int index, CancellationToken ct = default)
     {
-        await _configCommandGate.WaitAsync(ct);
+        await _hardwareCommandGate.WaitAsync(ct);
         try
         {
             await Task.Run(() =>
@@ -533,7 +548,7 @@ public sealed class RongYuanProvider : IDeviceProvider, IDeviceSummaryProvider, 
         }
         finally
         {
-            _configCommandGate.Release();
+            _hardwareCommandGate.Release();
         }
     }
 
@@ -547,7 +562,7 @@ public sealed class RongYuanProvider : IDeviceProvider, IDeviceSummaryProvider, 
         int currentIndex,
         CancellationToken ct = default)
     {
-        await _configCommandGate.WaitAsync(ct);
+        await _hardwareCommandGate.WaitAsync(ct);
         try
         {
             await Task.Run(() =>
@@ -612,13 +627,13 @@ public sealed class RongYuanProvider : IDeviceProvider, IDeviceSummaryProvider, 
         }
         finally
         {
-            _configCommandGate.Release();
+            _hardwareCommandGate.Release();
         }
     }
 
     public async Task SetReportRateAsync(int rateHz, CancellationToken ct = default)
     {
-        await _configCommandGate.WaitAsync(ct);
+        await _hardwareCommandGate.WaitAsync(ct);
         try
         {
             await Task.Run(() =>
@@ -652,13 +667,13 @@ public sealed class RongYuanProvider : IDeviceProvider, IDeviceSummaryProvider, 
         }
         finally
         {
-            _configCommandGate.Release();
+            _hardwareCommandGate.Release();
         }
     }
 
     public async Task SetMouseTuningAsync(MouseTuning tuning, CancellationToken ct = default)
     {
-        await _configCommandGate.WaitAsync(ct);
+        await _hardwareCommandGate.WaitAsync(ct);
         try
         {
             await Task.Run(() =>
@@ -791,7 +806,7 @@ public sealed class RongYuanProvider : IDeviceProvider, IDeviceSummaryProvider, 
         }
         finally
         {
-            _configCommandGate.Release();
+            _hardwareCommandGate.Release();
         }
     }
 
@@ -866,6 +881,8 @@ public sealed class RongYuanProvider : IDeviceProvider, IDeviceSummaryProvider, 
     /// </summary>
     public bool IsResponsive()
     {
+        if (!_hardwareCommandGate.Wait(0))
+            return false;
         try
         {
             if (Model.Protocol == "legacy64")
@@ -879,7 +896,14 @@ public sealed class RongYuanProvider : IDeviceProvider, IDeviceSummaryProvider, 
             var r = _transport.GetFeature(0);
             return r.Length > 1 && r[0] == 0xF1;
         }
-        catch { return false; }
+        catch
+        {
+            return false;
+        }
+        finally
+        {
+            _hardwareCommandGate.Release();
+        }
     }
 
     private void WriteDpiState(
@@ -978,69 +1002,30 @@ public sealed class RongYuanProvider : IDeviceProvider, IDeviceSummaryProvider, 
 
     public async Task SetKeyBindingAsync(string keyId, string function, CancellationToken ct = default)
     {
+        if (Model.Protocol == "legacy64")
+            throw new NotSupportedException(Legacy64KeyWriteDisabledMessage);
         if (_state == null) throw new InvalidOperationException("设备尚未连接。");
-        var isLegacy64 = Model.Protocol == "legacy64";
-        var supportsBinding = isLegacy64
-            ? RongYuanBindingCodec.TryGetLegacy64MatrixIndex(keyId, out var matrixIndex)
-            : RongYuanBindingCodec.TryGetMatrixIndex(keyId, out matrixIndex);
-        if (!supportsBinding)
+        if (!RongYuanBindingCodec.TryGetMatrixIndex(keyId, out var matrixIndex))
             throw new NotSupportedException("当前按键不支持自定义。");
 
         var preferences = DevicePreferencesStore.Get(Model.Id);
         preferences.Macros = NormalizeMacroSlots(preferences.Macros);
-        var encoded = isLegacy64
-            ? RongYuanBindingCodec.TryEncodeLegacy64(function, preferences.Macros, out var target, out var error)
-            : RongYuanBindingCodec.TryEncode(function, preferences.Macros, out target, out error);
-        if (!encoded)
+        if (!RongYuanBindingCodec.TryEncode(
+                function,
+                preferences.Macros,
+                out var target,
+                out var error))
             throw new InvalidOperationException(error);
 
-        await _configCommandGate.WaitAsync(ct);
+        await _hardwareCommandGate.WaitAsync(ct);
         try
         {
             await Task.Run(() =>
             {
                 ct.ThrowIfCancellationRequested();
-                if (isLegacy64)
-                {
-                    if (!WaitForCanSend())
-                        throw new IOException("按键配置写入失败，请重试。");
-                    if (!_transport.ExchangeLegacy64Feature(
-                            RongYuanProtocol.Legacy64BeginConfig(),
-                            out var beginReply))
-                    {
-                        throw new IOException("按键配置写入失败：无法开始配置。");
-                    }
-                    Log(
-                        $"legacy key begin ack={Convert.ToHexString(beginReply.AsSpan(0, Math.Min(12, beginReply.Length)))}");
-                    Wait(ct, 80);
-                    var legacyFrame = RongYuanProtocol.Legacy64KeyBinding(matrixIndex, target);
-                    var accepted = false;
-                    for (var attempt = 1; attempt <= 3; attempt++)
-                    {
-                        ct.ThrowIfCancellationRequested();
-                        if (_transport.ExchangeLegacy64Feature(legacyFrame, out var reply))
-                        {
-                            accepted = true;
-                            Log(
-                                $"legacy key attempt={attempt} id={keyId} ack={Convert.ToHexString(reply.AsSpan(0, Math.Min(12, reply.Length)))}");
-                        }
-                        else
-                        {
-                            Log($"legacy key attempt={attempt} id={keyId} no-ack");
-                        }
-                        Wait(ct, 100);
-                    }
-                    if (!accepted)
-                        throw new IOException("按键配置写入失败：接收器未返回配置确认。");
-                    Poll();
-                    Log($"legacy key ok id={keyId} matrix={matrixIndex}");
-                }
-                else
-                {
-                    var frame = RongYuanProtocol.SetKeyBinding(matrixIndex, target);
-                    if (!WriteConfigWithRetry(frame, $"key:{keyId}", ct))
-                        throw new IOException("按键配置写入失败，请重试或重新插拔接收器。");
-                }
+                var frame = RongYuanProtocol.SetKeyBinding(matrixIndex, target);
+                if (!WriteConfigWithRetry(frame, $"key:{keyId}", ct))
+                    throw new IOException("按键配置写入失败，请重试或重新插拔接收器。");
 
                 var keys = _state.Keys.Select(key => key.KeyId == keyId
                     ? key with { Function = function }
@@ -1053,7 +1038,7 @@ public sealed class RongYuanProvider : IDeviceProvider, IDeviceSummaryProvider, 
         }
         finally
         {
-            _configCommandGate.Release();
+            _hardwareCommandGate.Release();
         }
     }
     public Task SetLightAsync(LightState state, CancellationToken ct = default) => Task.CompletedTask;
@@ -1098,14 +1083,14 @@ public sealed class RongYuanProvider : IDeviceProvider, IDeviceSummaryProvider, 
             throw new IOException("接收器已断开。");
 
         var frames = rgba565Frames.ToArray();
-        await _screenCommandGate.WaitAsync(ct);
+        await _hardwareCommandGate.WaitAsync(ct);
         try
         {
             await Task.Run(() => SendScreenFrames(frames, width, height, frameDelayMs, progress, ct), ct);
         }
         finally
         {
-            _screenCommandGate.Release();
+            _hardwareCommandGate.Release();
         }
     }
 
@@ -1245,28 +1230,34 @@ public sealed class RongYuanProvider : IDeviceProvider, IDeviceSummaryProvider, 
 
     private async Task SendLegacy64OutputAsync(byte[] report, string operation, CancellationToken ct)
     {
-        await _screenCommandGate.WaitAsync(ct);
+        await _hardwareCommandGate.WaitAsync(ct);
         try
         {
-            await Task.Run(() =>
-            {
-                var sent = false;
-                for (var attempt = 1; attempt <= 3; attempt++)
-                {
-                    ct.ThrowIfCancellationRequested();
-                    sent |= _transport.WriteOutputReport(report);
-                    Wait(ct, 100);
-                }
-                if (!sent)
-                    throw new IOException($"接收器命令发送失败：{operation}");
-                Log($"{operation} ok");
-            }, ct);
+            await SendLegacy64OutputCoreAsync(report, operation, ct);
         }
         finally
         {
-            _screenCommandGate.Release();
+            _hardwareCommandGate.Release();
         }
     }
+
+    private Task SendLegacy64OutputCoreAsync(
+        byte[] report,
+        string operation,
+        CancellationToken ct) =>
+        Task.Run(() =>
+        {
+            var sent = false;
+            for (var attempt = 1; attempt <= 3; attempt++)
+            {
+                ct.ThrowIfCancellationRequested();
+                sent |= _transport.WriteOutputReport(report);
+                Wait(ct, 100);
+            }
+            if (!sent)
+                throw new IOException($"接收器命令发送失败：{operation}");
+            Log($"{operation} ok");
+        }, ct);
 
     public Task SetScreenMenuAsync(bool enabled, byte interval = 1, CancellationToken ct = default) =>
         Model.Protocol == "legacy64"
@@ -1278,35 +1269,43 @@ public sealed class RongYuanProvider : IDeviceProvider, IDeviceSummaryProvider, 
         if (Model.Protocol != "legacy64")
             throw new NotSupportedException("当前设备不使用 M2 Pro 屏幕内容模式协议。");
         var normalizedMode = (byte)Math.Clamp((int)mode, 0, 1);
-        if (normalizedMode == 0)
+        await _hardwareCommandGate.WaitAsync(ct);
+        try
         {
-            // The clock renderer consumes the B1 payload when the mode is
-            // initialized. Sending B1 after B2=0 leaves the frozen image on
-            // screen; refresh the time before switching back.
-            await SendLegacy64OutputAsync(
-                RongYuanProtocol.Legacy64Clock(DateTime.Now),
-                "prepare clock before screen switch",
-                ct);
-            await Task.Delay(200, ct);
-        }
-        await SendLegacy64OutputAsync(
-            RongYuanProtocol.Legacy64ScreenSwitch(normalizedMode),
-            $"set screen mode {normalizedMode}",
-            ct);
-        if (_state != null)
-        {
-            _state = _state with
+            if (normalizedMode == 0)
             {
-                Screen = _state.Screen with
+                // The clock renderer consumes the B1 payload when the mode is
+                // initialized. Sending B1 after B2=0 leaves the frozen image on
+                // screen; refresh the time before switching back.
+                await SendLegacy64OutputCoreAsync(
+                    RongYuanProtocol.Legacy64Clock(DateTime.Now),
+                    "prepare clock before screen switch",
+                    ct);
+                await Task.Delay(200, ct);
+            }
+            await SendLegacy64OutputCoreAsync(
+                RongYuanProtocol.Legacy64ScreenSwitch(normalizedMode),
+                $"set screen mode {normalizedMode}",
+                ct);
+            if (_state != null)
+            {
+                _state = _state with
                 {
-                    Mode = normalizedMode == 0 ? ScreenMode.Clock : ScreenMode.Image,
-                },
-            };
-            StateChanged?.Invoke(this, _state);
+                    Screen = _state.Screen with
+                    {
+                        Mode = normalizedMode == 0 ? ScreenMode.Clock : ScreenMode.Image,
+                    },
+                };
+                StateChanged?.Invoke(this, _state);
+            }
+            var preferences = DevicePreferencesStore.Get(Model.Id);
+            preferences.Screen.Legacy64ScreenMode = normalizedMode;
+            DevicePreferencesStore.Save(Model.Id, preferences);
         }
-        var preferences = DevicePreferencesStore.Get(Model.Id);
-        preferences.Screen.Legacy64ScreenMode = normalizedMode;
-        DevicePreferencesStore.Save(Model.Id, preferences);
+        finally
+        {
+            _hardwareCommandGate.Release();
+        }
     }
 
     public Task EraseScreenAsync(CancellationToken ct = default) =>
@@ -1314,7 +1313,7 @@ public sealed class RongYuanProvider : IDeviceProvider, IDeviceSummaryProvider, 
 
     private async Task SendScreenControlAsync(byte[] report, string operation, CancellationToken ct)
     {
-        await _screenCommandGate.WaitAsync(ct);
+        await _hardwareCommandGate.WaitAsync(ct);
         try
         {
             await Task.Run(() =>
@@ -1327,7 +1326,7 @@ public sealed class RongYuanProvider : IDeviceProvider, IDeviceSummaryProvider, 
         }
         finally
         {
-            _screenCommandGate.Release();
+            _hardwareCommandGate.Release();
         }
     }
 
@@ -1393,7 +1392,7 @@ public sealed class RongYuanProvider : IDeviceProvider, IDeviceSummaryProvider, 
 
         var payload = RongYuanMacroCodec.Encode(macro);
         var chunkCount = RongYuanMacroCodec.GetChunkCount(payload);
-        await _configCommandGate.WaitAsync(ct);
+        await _hardwareCommandGate.WaitAsync(ct);
         try
         {
             await Task.Run(() =>
@@ -1416,7 +1415,7 @@ public sealed class RongYuanProvider : IDeviceProvider, IDeviceSummaryProvider, 
         }
         finally
         {
-            _configCommandGate.Release();
+            _hardwareCommandGate.Release();
         }
         DevicePreferencesStore.Save(Model.Id, preferences);
     }

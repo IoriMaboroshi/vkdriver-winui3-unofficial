@@ -4,7 +4,7 @@
 #define AppId "{{AF6E261D-3F2A-49AB-A0C4-8C9F2C4A7B16}"
 
 #ifndef AppVersion
-  #define AppVersion "0.1.0"
+  #define AppVersion "0.1.2"
 #endif
 
 #ifndef AppFileVersion

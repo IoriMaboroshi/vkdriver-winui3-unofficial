@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Navigation;
 using Microsoft.UI.Xaml.Shapes;
 using VkDriver.App.Controls;
+using VkDriver.App.Devices;
 using VkDriver.App.Services;
 using VkDriver.Core.Devices;
 using VkDriver.Core.Protocols;
@@ -174,8 +175,18 @@ public sealed partial class KeysPage : Page, IDeviceAware
             }
             Render();
             if (_isKeyboard) LoadSelectedBindingIntoEditor(_selectedKeyboardKeyId);
+            var warnings = new List<string>();
+            if (device.Model.Protocol == "legacy64")
+                warnings.Add(RongYuanProvider.Legacy64KeyWriteDisabledMessage);
             if (!string.IsNullOrWhiteSpace(_state.ReadError))
-                ShowStatus(_state.ReadError, InfoBarSeverity.Warning, "读取受限");
+                warnings.Add(_state.ReadError);
+            if (warnings.Count > 0)
+            {
+                ShowStatus(
+                    string.Join(Environment.NewLine, warnings),
+                    InfoBarSeverity.Warning,
+                    device.Model.Protocol == "legacy64" ? "按键写入已停用" : "读取受限");
+            }
         }
         catch (Exception ex)
         {

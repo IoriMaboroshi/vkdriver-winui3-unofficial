@@ -16,6 +16,9 @@ Before installing:
   "Unknown publisher" warning.
 - The application sends low-level HID configuration commands. Incorrect
   settings or interrupted writes may cause unexpected device behavior.
+- VK Driver 0.1.2 temporarily disables key/side-button hardware writes on
+  legacy64 devices (M2 Pro among supported models). Use the official driver
+  to restore a known-good key configuration before upgrading.
 - Uninstalling keeps user settings in %LOCALAPPDATA%\VkDriver. You can remove
   that folder manually if you want a complete reset.
 

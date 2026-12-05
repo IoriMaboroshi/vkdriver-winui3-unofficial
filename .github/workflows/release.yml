@@ -29,10 +29,27 @@ jobs:
         shell: pwsh
         run: |
           $version = "${{ github.ref_name }}".TrimStart('v')
-          if ($version -notmatch '^\d+\.\d+\.\d+([-.][0-9A-Za-z.-]+)?$') {
+          if ($version -notmatch '^\d+\.\d+\.\d+$') {
             throw "Invalid release tag version: $version"
           }
           "VERSION=$version" >> $env:GITHUB_ENV
+
+      - name: Validate release metadata
+        shell: pwsh
+        run: |
+          $project = Get-Content -LiteralPath 'VkDriver.App\VkDriver.App.csproj' -Raw
+          $match = [regex]::Match($project, '<Version>([^<]+)</Version>')
+          if (-not $match.Success) {
+            throw 'Project version was not found.'
+          }
+          $projectVersion = $match.Groups[1].Value.Trim()
+          if ($projectVersion -ne $env:VERSION) {
+            throw "Tag version $env:VERSION does not match project version $projectVersion."
+          }
+          $notes = Join-Path $PWD ".github\release-notes\v$env:VERSION.md"
+          if (-not (Test-Path -LiteralPath $notes)) {
+            throw "Release notes are required: $notes"
+          }
 
       - name: Publish self-contained application
         shell: pwsh
@@ -70,10 +87,6 @@ jobs:
             '--title', "VK Driver $version",
             '--verify-tag'
           )
-          if (Test-Path -LiteralPath $notes) {
-            $arguments += @('--notes-file', $notes)
-          } else {
-            $arguments += '--generate-notes'
-          }
+          $arguments += @('--notes-file', $notes)
           gh @arguments
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
