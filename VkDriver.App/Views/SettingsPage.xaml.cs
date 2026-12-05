@@ -1,4 +1,6 @@
 using System.Reflection;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
@@ -10,10 +12,20 @@ namespace VkDriver.App.Views;
 
 public sealed partial class SettingsPage : Page, IDeviceAware
 {
+    private const string LatestReleaseApiUrl =
+        "https://api.github.com/repos/IoriMaboroshi/vkdriver-winui3-unofficial/releases/latest";
+
     private static string ProfileDir => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VkDriver", "profiles");
+    private static readonly HttpClient UpdateHttpClient = new()
+    {
+        Timeout = TimeSpan.FromSeconds(12),
+    };
 
     private bool _loading = true;
+    private bool _checkingUpdate;
+    private string? _latestReleaseUrl;
+    private CancellationTokenSource? _updateCancellation;
 
     public SettingsPage()
     {
@@ -24,6 +36,12 @@ public sealed partial class SettingsPage : Page, IDeviceAware
     {
         base.OnNavigatedTo(e);
         Load();
+    }
+
+    protected override void OnNavigatedFrom(NavigationEventArgs e)
+    {
+        _updateCancellation?.Cancel();
+        base.OnNavigatedFrom(e);
     }
 
     public void OnDeviceChanged(IDeviceProvider? device) { }
@@ -57,6 +75,8 @@ public sealed partial class SettingsPage : Page, IDeviceAware
         }
         VersionText.Text = $"应用 {ver} · HID 直连";
         AboutText.Text = $"版本 {ver} · 无本地服务 · 无网络依赖 · 仅使用系统 HID 接口";
+        OpenUpdateButton.Visibility = Visibility.Collapsed;
+        UpdateStatusBar.IsOpen = false;
 
         _loading = false;
         DetectConflicts();
@@ -210,8 +230,140 @@ public sealed partial class SettingsPage : Page, IDeviceAware
         Load();
     }
 
-    private void CheckUpdate_Click(object sender, RoutedEventArgs e)
+    private async void CheckUpdate_Click(object sender, RoutedEventArgs e)
     {
-        VersionText.Text = "当前已是最新版本";
+        if (_checkingUpdate) return;
+        _checkingUpdate = true;
+        _latestReleaseUrl = null;
+        CheckUpdateButton.IsEnabled = false;
+        CheckUpdateButton.Content = "正在检查…";
+        OpenUpdateButton.Visibility = Visibility.Collapsed;
+        UpdateStatusBar.IsOpen = false;
+
+        _updateCancellation?.Cancel();
+        _updateCancellation?.Dispose();
+        _updateCancellation = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var cancellationToken = _updateCancellation.Token;
+
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, LatestReleaseApiUrl);
+            request.Headers.UserAgent.ParseAdd($"VKDriver/{GetCurrentVersionText()}");
+            request.Headers.Accept.ParseAdd("application/vnd.github+json");
+
+            using var response = await UpdateHttpClient.SendAsync(
+                request,
+                HttpCompletionOption.ResponseHeadersRead,
+                cancellationToken);
+            if (response.StatusCode == System.Net.HttpStatusCode.Forbidden)
+                throw new InvalidOperationException("GitHub 请求次数受限，请稍后再试。");
+            if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+                throw new InvalidOperationException("未找到可用的 GitHub Release。");
+            response.EnsureSuccessStatusCode();
+
+            await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+            var release = await JsonSerializer.DeserializeAsync<GitHubRelease>(
+                stream,
+                cancellationToken: cancellationToken)
+                ?? throw new JsonException("GitHub Release 数据为空。");
+            var currentVersion = ParseVersionNumber(GetCurrentVersionText());
+            var latestVersion = ParseVersionNumber(release.TagName);
+            if (currentVersion == null || latestVersion == null)
+            {
+                throw new InvalidOperationException(
+                    $"无法比较版本：当前 {GetCurrentVersionText()}，最新 {release.TagName}。");
+            }
+
+            if (latestVersion > currentVersion)
+            {
+                _latestReleaseUrl = release.HtmlUrl;
+                OpenUpdateButton.Visibility = Visibility.Visible;
+                UpdateStatusBar.Severity = InfoBarSeverity.Success;
+                UpdateStatusBar.Title = "发现新版本";
+                UpdateStatusBar.Message =
+                    $"当前版本 {currentVersion}，最新版本 {release.TagName}。";
+            }
+            else
+            {
+                UpdateStatusBar.Severity = InfoBarSeverity.Informational;
+                UpdateStatusBar.Title = "当前已是最新版本";
+                UpdateStatusBar.Message =
+                    $"当前版本 {currentVersion}，GitHub 最新版本 {release.TagName}。";
+            }
+            UpdateStatusBar.IsOpen = true;
+        }
+        catch (OperationCanceledException)
+        {
+            ShowUpdateError("检查更新超时，请检查网络后重试。");
+        }
+        catch (Exception ex)
+        {
+            ShowUpdateError($"检查更新失败：{ex.Message}");
+        }
+        finally
+        {
+            _checkingUpdate = false;
+            CheckUpdateButton.IsEnabled = true;
+            CheckUpdateButton.Content = "检查更新";
+        }
+    }
+
+    private void OpenUpdate_Click(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(_latestReleaseUrl)) return;
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = _latestReleaseUrl,
+                UseShellExecute = true,
+            });
+        }
+        catch (Exception ex)
+        {
+            ShowUpdateError($"无法打开下载页面：{ex.Message}");
+        }
+    }
+
+    private void ShowUpdateError(string message)
+    {
+        UpdateStatusBar.Severity = InfoBarSeverity.Error;
+        UpdateStatusBar.Title = "检查更新失败";
+        UpdateStatusBar.Message = message;
+        UpdateStatusBar.IsOpen = true;
+    }
+
+    private static string GetCurrentVersionText()
+    {
+        try
+        {
+            var packageVersion = Package.Current.Id.Version;
+            return $"{packageVersion.Major}.{packageVersion.Minor}.{packageVersion.Build}";
+        }
+        catch
+        {
+            return typeof(SettingsPage).Assembly
+                .GetCustomAttribute<AssemblyInformationalVersionAttribute>()
+                ?.InformationalVersion
+                ?.Split('+')[0] ?? "0.0.0";
+        }
+    }
+
+    private static Version? ParseVersionNumber(string value)
+    {
+        var text = value.Trim().TrimStart('v', 'V');
+        var suffixIndex = text.IndexOfAny(['-', '+']);
+        if (suffixIndex >= 0)
+            text = text[..suffixIndex];
+        return Version.TryParse(text, out var version) ? version : null;
+    }
+
+    private sealed class GitHubRelease
+    {
+        [JsonPropertyName("tag_name")]
+        public string TagName { get; set; } = "";
+
+        [JsonPropertyName("html_url")]
+        public string HtmlUrl { get; set; } = "";
     }
 }

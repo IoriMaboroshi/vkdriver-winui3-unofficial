@@ -34,6 +34,7 @@ Currently supported hardware:
 - Magnetic-switch tuning, RT, DKS, MT, TGL, SnapKey, and related advanced-key modes
 - Receiver-screen clock, image, GIF, monitor, and custom-canvas content
 - Automatic clock synchronization with last/next sync information
+- Manual update checks against the latest GitHub release
 - Per-application profiles selected by executable
 - Automatic application of matching profiles, with only changed settings written to hardware
 - Launch at login, start-to-tray, and close-to-tray support
