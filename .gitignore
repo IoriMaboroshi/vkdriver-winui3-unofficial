@@ -5,6 +5,7 @@ build/
 .vs/
 AppPackages/
 BundleArtifacts/
+artifacts/
 
 # IDE and user state
 *.user

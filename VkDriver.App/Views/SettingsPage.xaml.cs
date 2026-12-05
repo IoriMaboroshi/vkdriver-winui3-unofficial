@@ -1,3 +1,4 @@
+using System.Reflection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
@@ -46,7 +47,14 @@ public sealed partial class SettingsPage : Page, IDeviceAware
         ProfilePath.Text = ProfileDir;
 
         var ver = "1.0.0";
-        try { ver = Package.Current.Id.Version.ToString(); } catch { }
+        try { ver = Package.Current.Id.Version.ToString(); }
+        catch
+        {
+            ver = typeof(SettingsPage).Assembly
+                .GetCustomAttribute<AssemblyInformationalVersionAttribute>()
+                ?.InformationalVersion
+                ?.Split('+')[0] ?? ver;
+        }
         VersionText.Text = $"应用 {ver} · HID 直连";
         AboutText.Text = $"版本 {ver} · 无本地服务 · 无网络依赖 · 仅使用系统 HID 接口";
 

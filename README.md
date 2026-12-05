@@ -60,6 +60,16 @@ VK Driver 是一个使用 WinUI 3 和 HID 直连实现的 Windows 桌面外设�
 
 当前主要测试环境为 Windows x64。解决方案包含 ARM64 配置，但尚未进行系统性实机验证。
 
+## 下载
+
+请从 [GitHub Releases](https://github.com/IoriMaboroshi/vkdriver-winui3-unofficial/releases) 下载：
+
+- `VkDriver-Setup-<version>-win-x64.exe`：Windows x64 安装程序
+- `VkDriver-v<version>-win-x64-portable.zip`：免安装便携版
+- `SHA256SUMS.txt`：下载文件校验值
+
+当前安装程序尚未代码签名，Windows SmartScreen 可能显示“未知发布者”警告。
+
 ## 从源码构建
 
 必须使用 Visual Studio 的 MSBuild。直接执行 `dotnet build` 不能正确构建当前的 WinUI 3 项目。

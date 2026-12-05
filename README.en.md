@@ -60,6 +60,16 @@ The device catalog also contains VID/PID and protocol entries for M1 Pro, M2, M3
 
 The primary test environment is Windows x64. ARM64 configurations exist in the solution but have not been systematically tested on hardware.
 
+## Download
+
+Download from [GitHub Releases](https://github.com/IoriMaboroshi/vkdriver-winui3-unofficial/releases):
+
+- `VkDriver-Setup-<version>-win-x64.exe`: Windows x64 installer
+- `VkDriver-v<version>-win-x64-portable.zip`: portable archive
+- `SHA256SUMS.txt`: download checksums
+
+The installer is currently unsigned, so Windows SmartScreen may display an "Unknown publisher" warning.
+
 ## Build From Source
 
 Use Visual Studio MSBuild. A plain `dotnet build` does not correctly build the current WinUI 3 project.

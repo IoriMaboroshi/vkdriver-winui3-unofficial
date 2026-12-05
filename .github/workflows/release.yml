@@ -1,0 +1,79 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-2022
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Set up MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Resolve version
+        shell: pwsh
+        run: |
+          $version = "${{ github.ref_name }}".TrimStart('v')
+          if ($version -notmatch '^\d+\.\d+\.\d+([-.][0-9A-Za-z.-]+)?$') {
+            throw "Invalid release tag version: $version"
+          }
+          "VERSION=$version" >> $env:GITHUB_ENV
+
+      - name: Publish self-contained application
+        shell: pwsh
+        run: |
+          $publishDir = Join-Path $PWD 'artifacts\publish'
+          msbuild VkDriver.App\VkDriver.App.csproj /m /restore /t:Publish `
+            /p:Configuration=Release /p:Platform=x64 /p:RuntimeIdentifier=win-x64 `
+            /p:SelfContained=true /p:WindowsAppSDKSelfContained=true `
+            /p:PublishSingleFile=false /p:PublishTrimmed=false `
+            /p:Version=$env:VERSION "/p:FileVersion=$env:VERSION.0" `
+            /p:InformationalVersion=$env:VERSION "/p:PublishDir=$publishDir\" /v:minimal
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: choco install innosetup --no-progress -y
+
+      - name: Package installer and portable archive
+        shell: pwsh
+        run: .\scripts\package-win-x64.ps1 -Version $env:VERSION
+
+      - name: Create GitHub release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $version = $env:VERSION
+          $notes = Join-Path $PWD ".github\release-notes\$tag.md"
+          $arguments = @(
+            'release', 'create', $tag,
+            "artifacts\VkDriver-Setup-$version-win-x64.exe",
+            "artifacts\VkDriver-v$version-win-x64-portable.zip",
+            'artifacts\SHA256SUMS.txt',
+            '--title', "VK Driver $version",
+            '--verify-tag'
+          )
+          if (Test-Path -LiteralPath $notes) {
+            $arguments += @('--notes-file', $notes)
+          } else {
+            $arguments += '--generate-notes'
+          }
+          gh @arguments
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

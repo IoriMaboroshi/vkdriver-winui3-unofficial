@@ -1,0 +1,22 @@
+VK Driver - Unofficial Community Driver
+========================================
+
+VK Driver is an unofficial community project and is not affiliated with,
+authorized by, or endorsed by Valkyrie.
+
+Supported hardware:
+- Valkyrie M5 Pro
+- Valkyrie MAG75 Max
+- Valkyrie M2 Pro
+
+Before installing:
+- Close the official Valkyrie driver and any other application using the same
+  HID device.
+- This installer is currently unsigned, so Windows SmartScreen may display an
+  "Unknown publisher" warning.
+- The application sends low-level HID configuration commands. Incorrect
+  settings or interrupted writes may cause unexpected device behavior.
+- Uninstalling keeps user settings in %LOCALAPPDATA%\VkDriver. You can remove
+  that folder manually if you want a complete reset.
+
+Please read the MIT license on the next page before continuing.
