@@ -1111,6 +1111,7 @@ public sealed class RongYuanProvider :
         await _hardwareCommandGate.WaitAsync(ct);
         M2ProKeyWriteJournal? journal = null;
         var hardwareAttemptStarted = false;
+        var beginRejectedByDevice = false;
         try
         {
             if (!IsSideKeyWriteEnabled)
@@ -1140,7 +1141,17 @@ public sealed class RongYuanProvider :
                 activeJournal.Advance("begin-sending");
                 ct.ThrowIfCancellationRequested();
                 hardwareAttemptStarted = true;
-                ExchangeLegacy64CommandOnce(beginFrame, "begin safe side-key write");
+                try
+                {
+                    ExchangeLegacy64CommandOnce(
+                        beginFrame,
+                        "begin safe side-key write");
+                }
+                catch (Legacy64CommandRejectedException)
+                {
+                    beginRejectedByDevice = true;
+                    throw;
+                }
                 activeJournal.Advance("begin-acknowledged");
                 Wait(ct, 80);
 
@@ -1178,7 +1189,7 @@ public sealed class RongYuanProvider :
         {
             if (journal == null)
                 throw;
-            if (hardwareAttemptStarted)
+            if (hardwareAttemptStarted && !beginRejectedByDevice)
             {
                 _safeSideKeyWriteFaulted = true;
                 try
@@ -1205,6 +1216,14 @@ public sealed class RongYuanProvider :
             Log(
                 $"safe side-key aborted id={keyId} {ex.GetType().Name}: {ex.Message} " +
                 $"journal={journal.FileName}");
+            if (beginRejectedByDevice)
+            {
+                throw new IOException(
+                    "接收器拒绝了配置开始帧；本次未发送按键帧，也未修改侧键映射。" +
+                    "请唤醒鼠标或重新连接接收器后重试。" +
+                    $"详情：{ex.Message}",
+                    ex);
+            }
             throw;
         }
         finally
@@ -1244,15 +1263,45 @@ public sealed class RongYuanProvider :
                     ? $"{operation} failed: receiver returned no ACK."
                     : $"{operation} failed: {detail}");
         }
+        var ackHex = Convert.ToHexString(
+            reply.AsSpan(0, Math.Min(12, reply.Length)));
         if (!RongYuanProtocol.TryValidateLegacy64CommandAck(
                 frame,
                 reply,
                 out var ackError))
-            throw new IOException($"{operation} failed: {ackError}");
+        {
+            Log(
+                $"{operation} REJECTED request={Convert.ToHexString(frame.AsSpan(0, 11))} " +
+                $"ack={ackHex} error={ackError}");
+            if (RongYuanProtocol.TryGetLegacy64AckStatus(reply, out var status) &&
+                status != 0)
+            {
+                var statusText = status switch
+                {
+                    1 or 2 => "接收器忙、休眠或暂未就绪",
+                    _ => $"接收器返回未知状态 {status}",
+                };
+                throw new Legacy64CommandRejectedException(
+                    $"{operation} failed: {statusText}；ACK={ackHex}。",
+                    status);
+            }
+            throw new IOException($"{operation} failed: {ackError} ACK={ackHex}.");
+        }
         Log(
             $"{operation} request={Convert.ToHexString(frame.AsSpan(0, 11))} " +
-            $"ack={Convert.ToHexString(reply.AsSpan(0, Math.Min(12, reply.Length)))}");
+            $"ack={ackHex}");
         return reply;
+    }
+
+    private sealed class Legacy64CommandRejectedException : IOException
+    {
+        public Legacy64CommandRejectedException(string message, byte status)
+            : base(message)
+        {
+            Status = status;
+        }
+
+        public byte Status { get; }
     }
 
     private static void ValidateSafeSideKeyFrames(

@@ -16,7 +16,7 @@
 > This is an unofficial community project. It is not affiliated with, authorized by, or endorsed by Valkyrie or its affiliates.
 
 > [!WARNING]
-> In `0.1.3`, M2 Pro hardware key writes remain disabled by default. An experimental safe side-key write mode can be enabled manually in Settings. It only permits writing one side button at a time and validates the ACK header, length marker, status, and command echo. Hardware key-matrix readback is not available, so a successful ACK does not prove that the left, right, or middle button was left unchanged. If the mouse already shows button cross-triggering, a stuck button, or unresponsive input, do not enable this feature; disconnect the receiver and recover with the official driver first.
+> In `0.1.4`, M2 Pro hardware key writes remain disabled by default. An experimental safe side-key write mode can be enabled manually in Settings. It only permits writing one side button at a time and validates the ACK header, length marker, status, and command echo. Hardware key-matrix readback is not available, so a successful ACK does not prove that the left, right, or middle button was left unchanged. If the mouse already shows button cross-triggering, a stuck button, or unresponsive input, do not enable this feature; disconnect the receiver and recover with the official driver first.
 
 ## Overview
 
@@ -109,7 +109,7 @@ Release build:
 ## Known Limitations
 
 - The application cannot reliably share a device with the vendor utility at the same time.
-- M2 Pro hardware key writes are disabled by default. The experimental safe side-key mode in `0.1.3` only permits writing one forward or back button at a time. It has no hardware key-matrix readback, and a passing ACK check does not prove that the left, right, or middle button matrix was left unchanged. Automatic application-profile switching still does not write M2 key settings.
+- M2 Pro hardware key writes are disabled by default. The experimental safe side-key mode in `0.1.4` only permits writing one forward or back button at a time. It has no hardware key-matrix readback, and a passing ACK check does not prove that the left, right, or middle button matrix was left unchanged. Automatic application-profile switching still does not write M2 key settings.
 - The experimental M2 Pro side-key write path has not completed end-to-end physical button validation. If any input anomaly appears after use, disconnect the receiver immediately and recover with the official driver.
 - Some wireless devices temporarily reject reads or writes while sleeping; wake the device and retry.
 - Magnetic-switch travel calibration generally requires the MAG75 Max to be connected by USB.

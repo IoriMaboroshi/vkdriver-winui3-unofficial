@@ -336,6 +336,19 @@ public static class RongYuanProtocol
         return f;
     }
 
+    public static bool TryGetLegacy64AckStatus(
+        ReadOnlySpan<byte> response,
+        out byte status)
+    {
+        status = 0;
+        if (response.Length < 4 ||
+            response[0] != 0x03 ||
+            response[1] != 0x50)
+            return false;
+        status = response[2];
+        return true;
+    }
+
     public static bool TryValidateLegacy64CommandAck(
         ReadOnlySpan<byte> request,
         ReadOnlySpan<byte> response,
@@ -362,8 +375,8 @@ public static class RongYuanProtocol
         {
             error = response[2] switch
             {
-                1 => "接收器返回状态 1（忙或暂未就绪）。",
-                2 => "接收器返回状态 2（暂未就绪或拒绝）。",
+                1 => "接收器返回状态 1（忙、休眠或暂未就绪）。",
+                2 => "接收器返回状态 2（忙、休眠或暂未就绪）。",
                 _ => $"接收器返回未知状态 {response[2]}。",
             };
             return false;
