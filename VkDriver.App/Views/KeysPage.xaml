@@ -301,13 +301,6 @@
             </StackPanel>
 
             <StackPanel x:Name="MouseRoot" Spacing="16" Visibility="Collapsed">
-                <InfoBar x:Name="M2SafeWriteNotice"
-                         IsOpen="False"
-                         IsClosable="False">
-                    <InfoBar.ActionButton>
-                        <Button Content="打开设置" Click="OpenM2SafeWriteSettings_Click" />
-                    </InfoBar.ActionButton>
-                </InfoBar>
                 <Grid ColumnSpacing="16">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="340" />

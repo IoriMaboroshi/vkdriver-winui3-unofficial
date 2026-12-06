@@ -366,6 +366,19 @@ public sealed class HidSharpTransport : IDisposable
             return _legacy64Feature?.Exchange(report, out response) == true;
     }
 
+    public bool SetLegacy64Feature(byte[] report)
+    {
+        lock (_vendorIoLock)
+            return _legacy64Feature?.SetFeature(report) == true;
+    }
+
+    public bool GetLegacy64Feature(byte[] request, out byte[] response)
+    {
+        response = [];
+        lock (_vendorIoLock)
+            return _legacy64Feature?.GetFeature(request, out response) == true;
+    }
+
     public void Dispose()
     {
         try { _stream?.Dispose(); } catch { }

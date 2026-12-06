@@ -61,7 +61,17 @@ internal sealed class Legacy64FeatureChannel : IDisposable
 
     public bool Exchange(ReadOnlySpan<byte> report, out byte[] response)
     {
-        response = [];
+        if (!SetFeature(report))
+        {
+            response = [];
+            return false;
+        }
+
+        return GetFeature(report, out response);
+    }
+
+    public bool SetFeature(ReadOnlySpan<byte> report)
+    {
         LastError = null;
         if (report.Length != 64 || _handle.IsInvalid || _handle.IsClosed)
             return false;
@@ -73,6 +83,17 @@ internal sealed class Legacy64FeatureChannel : IDisposable
             return false;
         }
 
+        return true;
+    }
+
+    public bool GetFeature(ReadOnlySpan<byte> request, out byte[] response)
+    {
+        response = [];
+        LastError = null;
+        if (request.Length != 64 || _handle.IsInvalid || _handle.IsClosed)
+            return false;
+
+        var buffer = request.ToArray();
         var reply = new byte[64];
         var overlapped = new NativeOverlapped
         {

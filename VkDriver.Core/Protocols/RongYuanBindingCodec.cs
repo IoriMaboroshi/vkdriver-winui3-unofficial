@@ -398,6 +398,117 @@ public static class RongYuanBindingCodec
         return matrix.Length == 4;
     }
 
+    /// <summary>
+    /// Decodes an M2 Pro legacy64 key target read back from the receiver.
+    /// Returns the same user-facing label the encoder accepts, so a readback
+    /// can be compared with the value the UI is showing.
+    /// </summary>
+    public static bool TryDecodeLegacy64(
+        ReadOnlySpan<byte> target,
+        IReadOnlyList<Macro> macros,
+        out string function)
+    {
+        function = "";
+        if (target.Length < 4) return false;
+
+        var value = target[..4].ToArray();
+
+        foreach (var (label, encoded) in Legacy64MouseBindings)
+        {
+            if (encoded.AsSpan().SequenceEqual(value))
+            {
+                function = label;
+                return true;
+            }
+        }
+
+        foreach (var (label, encoded) in Legacy64FunctionBindings)
+        {
+            if (encoded.AsSpan().SequenceEqual(value))
+            {
+                function = label;
+                return true;
+            }
+        }
+
+        if (value[0] == 3)
+        {
+            var slot = value[3];
+            var macro = macros.FirstOrDefault(item => item.Slot == slot);
+            if (macro != null)
+            {
+                function = $"{MacroPrefix}{macro.Id}";
+                return true;
+            }
+        }
+
+        if (value.All(item => item == 0))
+        {
+            function = "禁用";
+            return true;
+        }
+
+        // Keyboard shortcut: [0, modifierMask, secondKey, mainKey].
+        if (value[0] == 0)
+        {
+            var modifiers = DecodeLegacy64Modifiers(value[1]);
+            var keys = new List<string>();
+            if (value[3] != 0 && TryGetNameByHidUsage(value[3], out var main))
+                keys.Add(main);
+            if (value[2] != 0 && TryGetNameByHidUsage(value[2], out var second))
+                keys.Add(second);
+            if (modifiers.Count == 0 && keys.Count == 0) return false;
+            function = string.Join("+", modifiers.Concat(keys));
+            return true;
+        }
+
+        return false;
+    }
+
+    private static List<string> DecodeLegacy64Modifiers(byte mask)
+    {
+        var modifiers = new List<string>(4);
+        if ((mask & 0x01) != 0) modifiers.Add("Ctrl");
+        if ((mask & 0x02) != 0) modifiers.Add("Shift");
+        if ((mask & 0x04) != 0) modifiers.Add("Alt");
+        if ((mask & 0x08) != 0) modifiers.Add("Win");
+        return modifiers;
+    }
+
+    private static bool TryGetNameByHidUsage(byte usage, out string name)
+    {
+        foreach (var (candidate, value) in HidByName)
+        {
+            if (value != usage) continue;
+            name = candidate;
+            return true;
+        }
+
+        if (usage is >= 4 and <= 29)
+        {
+            name = ((char)('A' + usage - 4)).ToString();
+            return true;
+        }
+        if (usage is >= 30 and <= 38)
+        {
+            name = ((char)('1' + usage - 30)).ToString();
+            return true;
+        }
+        if (usage == 39)
+        {
+            name = "0";
+            return true;
+        }
+        if (usage is >= 58 and <= 69)
+        {
+            name = $"F{usage - 57}";
+            return true;
+        }
+
+        name = "";
+        return false;
+    }
+
     public static bool TryGetHidUsage(string name, out byte usage)
     {
         if (HidByName.TryGetValue(name, out usage)) return true;

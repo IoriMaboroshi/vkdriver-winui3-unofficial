@@ -26,7 +26,6 @@ public sealed partial class SettingsPage : Page, IDeviceAware
     private bool _checkingUpdate;
     private string? _latestReleaseUrl;
     private CancellationTokenSource? _updateCancellation;
-    private string? _currentDeviceId;
 
     public SettingsPage()
     {
@@ -45,12 +44,7 @@ public sealed partial class SettingsPage : Page, IDeviceAware
         base.OnNavigatedFrom(e);
     }
 
-    public void OnDeviceChanged(IDeviceProvider? device)
-    {
-        _currentDeviceId = device?.Model.Id;
-        if (!_loading)
-            RefreshM2SafeWriteSection();
-    }
+    public void OnDeviceChanged(IDeviceProvider? device) { }
 
     private void Load()
     {
@@ -84,8 +78,6 @@ public sealed partial class SettingsPage : Page, IDeviceAware
         OpenUpdateButton.Visibility = Visibility.Collapsed;
         UpdateStatusBar.IsOpen = false;
 
-        _currentDeviceId = App.Devices.Current?.Model.Id;
-        RefreshM2SafeWriteSection();
         _loading = false;
         DetectConflicts();
     }
@@ -138,116 +130,6 @@ public sealed partial class SettingsPage : Page, IDeviceAware
         if (_loading) return;
         AppSettings.Current.CheckFirmware = FwToggle.IsOn;
         Save();
-    }
-
-    private void RefreshM2SafeWriteSection()
-    {
-        var device = App.Devices.Current;
-        _currentDeviceId = device?.Model.Id ?? _currentDeviceId;
-        var visible =
-            device != null &&
-            string.Equals(
-                _currentDeviceId,
-                DeviceModel.M2Pro.Id,
-                StringComparison.Ordinal);
-        ExperimentalTitle.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
-        ExperimentalCard.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
-        if (!visible) return;
-
-        M2SafeWriteToggle.IsOn =
-            AppSettings.Current.EnableExperimentalM2ProKeyWrites;
-        var locked = device is IM2ProSideKeyWriter { IsSideKeyWriteLocked: true };
-        ClearM2SafeWriteLockButton.IsEnabled = locked;
-        M2SafeWriteStatusText.Text = locked
-            ? "检测到未完成或已锁定的写入记录。请先断开接收器并使用官方驱动恢复，再清除安全锁。"
-            : $"记录目录：{M2ProKeyWriteJournal.DirectoryPath}";
-    }
-
-    private async void M2SafeWrite_Toggled(object sender, RoutedEventArgs e)
-    {
-        if (_loading) return;
-        if (!M2SafeWriteToggle.IsOn)
-        {
-            AppSettings.Current.EnableExperimentalM2ProKeyWrites = false;
-            Save();
-            RefreshM2SafeWriteSection();
-            return;
-        }
-
-        var dialog = new ContentDialog
-        {
-            XamlRoot = XamlRoot,
-            Title = "启用 M2 Pro 安全侧键写入",
-            Content = new TextBlock
-            {
-                Text =
-                    "该功能仍属于实验性能力。\n\n" +
-                    "• 只允许逐个写入“前进键”或“后退键”。\n" +
-                    "• 每次写入先保存本地事务记录，再发送配置开始帧和按键帧各一次。\n" +
-                    "• ACK 状态、命令回显或设备状态不匹配时会立即锁定全部 M2 硬件写入。\n" +
-                    "• 当前无法读取设备中的原始按键字节，记录只能保存软件已知配置。\n" +
-                    "• 若出现左键联动、输入卡死等异常，请立即断开接收器并使用官方驱动恢复。\n\n" +
-                    "应用配置自动切换仍不会写入 M2 Pro 按键。",
-                TextWrapping = TextWrapping.Wrap,
-                MaxWidth = 520,
-            },
-            PrimaryButtonText = "我了解风险，启用",
-            CloseButtonText = "取消",
-            DefaultButton = ContentDialogButton.Close,
-        };
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary)
-        {
-            _loading = true;
-            M2SafeWriteToggle.IsOn = false;
-            _loading = false;
-            return;
-        }
-
-        AppSettings.Current.EnableExperimentalM2ProKeyWrites = true;
-        Save();
-        RefreshM2SafeWriteSection();
-    }
-
-    private void OpenKeyWriteBackups_Click(object sender, RoutedEventArgs e)
-    {
-        Directory.CreateDirectory(M2ProKeyWriteJournal.DirectoryPath);
-        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
-            "explorer.exe",
-            $"\"{M2ProKeyWriteJournal.DirectoryPath}\"")
-        {
-            UseShellExecute = true,
-        });
-    }
-
-    private async void ClearM2SafeWriteLock_Click(object sender, RoutedEventArgs e)
-    {
-        var device = App.Devices.Current;
-        if (device?.Model.Id != DeviceModel.M2Pro.Id ||
-            device is not IM2ProSideKeyWriter writer)
-            return;
-        var dialog = new ContentDialog
-        {
-            XamlRoot = XamlRoot,
-            Title = "清除 M2 Pro 安全写入锁",
-            Content =
-                "只有在以下操作完成后才应清除安全锁：\n\n" +
-                "1. 断开接收器；\n" +
-                "2. 使用官方驱动恢复并确认左键、右键和两个侧键均正常；\n" +
-                "3. 重新连接接收器。\n\n" +
-                "清除安全锁本身不会写入设备。",
-            PrimaryButtonText = "已恢复，清除安全锁",
-            CloseButtonText = "取消",
-            DefaultButton = ContentDialogButton.Close,
-        };
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary)
-            return;
-        if (!writer.ResetSideKeyWriteLock())
-        {
-            M2SafeWriteStatusText.Text =
-                "清除安全锁失败：可能仍有写入正在进行，或存在无法读取的事务记录。请重新连接设备后重试。";
-            return;
-        }
-        RefreshM2SafeWriteSection();
     }
 
     private void Theme_Changed(object sender, SelectionChangedEventArgs e)

@@ -12,13 +12,11 @@ namespace VkDriver.App.Devices;
 public sealed class RongYuanProvider :
     IDeviceProvider,
     IDeviceSummaryProvider,
-    IScreenClockProvider,
-    IM2ProSideKeyWriter
+    IScreenClockProvider
 {
     private const long MaxLogBytes = 4 * 1024 * 1024;
-    public const string Legacy64KeyWriteDisabledMessage =
-        "M2 Pro 的通用按键写入仍处于停用状态。可在“设置”中启用实验性安全侧键写入，" +
-        "该模式只允许逐个写入侧键，并会执行单帧严格 ACK 校验。";
+    public const string Legacy64KeyWriteUnsupportedMessage =
+        "当前 legacy64 设备的按键硬件写入尚未开放。";
     private static readonly object LogFileGate = new();
     private static readonly HashSet<string> ConflictingDriverProcesses = new(
         ["DeviceDriver", "Valkyrie Driver", "iot_manager_rs", "common_hid_rs", "keyboard_monitor_service"],
@@ -33,7 +31,6 @@ public sealed class RongYuanProvider :
     private DeviceState? _state;
     private readonly Lazy<Task<DeviceState>> _initialRead;
     private string? _lastPollLog;
-    private bool _safeSideKeyWriteFaulted;
 
     public RongYuanProvider(DeviceModel model, HidSharpTransport transport)
     {
@@ -53,23 +50,6 @@ public sealed class RongYuanProvider :
     public DeviceModel Model { get; }
     public bool IsConnected { get; private set; }
     public DeviceState? CachedState => _state;
-    public bool IsSideKeyWriteEnabled =>
-        Model.Id == DeviceModel.M2Pro.Id &&
-        Model.Protocol == "legacy64" &&
-        AppSettings.Current.EnableExperimentalM2ProKeyWrites;
-    public bool IsSideKeyWriteLocked
-    {
-        get
-        {
-            if (Model.Id != DeviceModel.M2Pro.Id ||
-                Model.Protocol != "legacy64")
-                return false;
-            if (_safeSideKeyWriteFaulted)
-                return true;
-            try { return M2ProKeyWriteJournal.HasUnresolvedAttempt(Model.Id); }
-            catch { return true; }
-        }
-    }
     public event EventHandler<DeviceState>? StateChanged;
     public event EventHandler<bool>? ConnectionChanged;
 
@@ -139,6 +119,25 @@ public sealed class RongYuanProvider :
             index == currentDpiIndex)).ToList();
         DevicePreferencesStore.Save(Model.Id, preferences);
 
+        // Read the real key matrix before building the state so the UI shows
+        // what the mouse is actually using instead of the last local value.
+        Dictionary<int, byte[]>? hardwareMatrix = null;
+        if (Model.Protocol == "legacy64" && status.IsValid && status.IsMouseOnline)
+        {
+            try
+            {
+                hardwareMatrix = ReadLegacy64KeyMatrix(CancellationToken.None);
+            }
+            catch (Exception ex)
+            {
+                Log($"M2 Pro key matrix readback unavailable: {ex.Message}");
+            }
+        }
+
+        var keys = ApplySavedBindings(DefaultKeys());
+        if (hardwareMatrix != null)
+            keys = ApplyHardwareBindings(keys, hardwareMatrix);
+
         _state = new DeviceState
         {
             Serial = "已连接",
@@ -153,7 +152,7 @@ public sealed class RongYuanProvider :
             ReportRate = preferences.Performance.ReportRateHz,
             CurrentDpiIndex = currentDpiIndex,
             Dpi = dpi,
-            Keys = ApplySavedBindings(DefaultKeys()),
+            Keys = keys,
             Light = new LightState("未知", (0, 164, 239), 50, 3),
             Screen = new ScreenState(
                 Model.HasScreen
@@ -491,6 +490,40 @@ public sealed class RongYuanProvider :
             : key).ToList();
     }
 
+    /// <summary>
+    /// Replaces the persisted binding of every slot with the value read back
+    /// from the receiver. Hardware state wins over local preferences, so the UI
+    /// cannot show a mapping the mouse is not actually using.
+    /// </summary>
+    private List<KeyBinding> ApplyHardwareBindings(
+        List<KeyBinding> keys,
+        Dictionary<int, byte[]> matrix)
+    {
+        if (Model.Protocol != "legacy64" || matrix.Count == 0) return keys;
+
+        var preferences = DevicePreferencesStore.Get(Model.Id);
+        preferences.Macros = NormalizeMacroSlots(preferences.Macros);
+        var updated = new List<KeyBinding>(keys.Count);
+        foreach (var key in keys)
+        {
+            if (!RongYuanBindingCodec.TryGetLegacy64MatrixIndex(key.KeyId, out var slot) ||
+                !matrix.TryGetValue(slot, out var target) ||
+                !RongYuanBindingCodec.TryDecodeLegacy64(
+                    target,
+                    preferences.Macros,
+                    out var function))
+            {
+                updated.Add(key);
+                continue;
+            }
+
+            preferences.KeyBindings[key.KeyId] = function;
+            updated.Add(key with { Function = function });
+        }
+
+        DevicePreferencesStore.Save(Model.Id, preferences);
+        return updated;
+    }
     public async Task SetDpiAsync(int index, int value, CancellationToken ct = default)
     {
         await _hardwareCommandGate.WaitAsync(ct);
@@ -851,7 +884,6 @@ public sealed class RongYuanProvider :
 
     private bool WriteConfigWithRetry(byte[] frame, string operation, CancellationToken ct)
     {
-        EnsureM2HardwareWriteAllowed();
         for (var attempt = 1; attempt <= 3; attempt++)
         {
             ct.ThrowIfCancellationRequested();
@@ -996,7 +1028,6 @@ public sealed class RongYuanProvider :
         CancellationToken ct,
         bool checkCanSend = true)
     {
-        EnsureM2HardwareWriteAllowed();
         if (checkCanSend && !WaitForCanSend())
             throw new IOException($"{operation} failed: receiver is not ready.");
         if (!_transport.ExchangeLegacy64Feature(report, out var reply))
@@ -1029,7 +1060,12 @@ public sealed class RongYuanProvider :
     public async Task SetKeyBindingAsync(string keyId, string function, CancellationToken ct = default)
     {
         if (Model.Protocol == "legacy64")
-            throw new NotSupportedException(Legacy64KeyWriteDisabledMessage);
+        {
+            if (Model.Id != DeviceModel.M2Pro.Id)
+                throw new NotSupportedException(Legacy64KeyWriteUnsupportedMessage);
+            await SetM2ProKeyBindingAsync(keyId, function, ct);
+            return;
+        }
         if (_state == null) throw new InvalidOperationException("设备尚未连接。");
         if (!RongYuanBindingCodec.TryGetMatrixIndex(keyId, out var matrixIndex))
             throw new NotSupportedException("当前按键不支持自定义。");
@@ -1068,271 +1104,299 @@ public sealed class RongYuanProvider :
         }
     }
 
-    public async Task<string> WriteSideKeyOnceAsync(
+    private async Task SetM2ProKeyBindingAsync(
         string keyId,
         string function,
-        CancellationToken ct = default)
+        CancellationToken ct)
     {
-        if (Model.Id != DeviceModel.M2Pro.Id || Model.Protocol != "legacy64")
-            throw new NotSupportedException("安全侧键写入仅适用于 M2 Pro。");
-        if (!IsSideKeyWriteEnabled)
-            throw new NotSupportedException("请先在“设置”中启用 M2 Pro 实验性安全侧键写入。");
-        if (IsSideKeyWriteLocked)
-            throw new InvalidOperationException(
-                "M2 Pro 安全写入已锁定。请断开接收器，使用官方驱动恢复后，" +
-                "再在“设置”中清除安全写入锁。");
-        if (keyId is not ("side1" or "side2"))
-            throw new NotSupportedException("M2 Pro 安全模式只允许写入前进键或后退键。");
         if (_state == null)
             throw new InvalidOperationException("设备尚未连接。");
 
+        var key = _state.Keys.FirstOrDefault(item => item.KeyId == keyId);
+        if (key == null)
+            throw new NotSupportedException($"M2 Pro 上不存在按键 {keyId}。");
+        if (key.IsReadOnly)
+            throw new InvalidOperationException($"{key.DisplayName} 由固件锁定，不能改写。");
+        if (!RongYuanBindingCodec.TryGetLegacy64MatrixIndex(keyId, out var matrixIndex))
+            throw new NotSupportedException("当前按键没有可用的 M2 Pro 硬件槽位。");
+
         var preferences = DevicePreferencesStore.Get(Model.Id);
         preferences.Macros = NormalizeMacroSlots(preferences.Macros);
-        if (!M2ProSafeKeyPolicy.TryEncode(
+        if (!RongYuanBindingCodec.TryEncodeLegacy64(
                 function,
                 preferences.Macros,
                 out var target,
                 out var error))
             throw new InvalidOperationException(error);
-        if (!RongYuanBindingCodec.TryGetLegacy64MatrixIndex(keyId, out var matrixIndex))
-            throw new NotSupportedException("当前侧键没有可用的硬件槽位。");
-
-        var previousFunction =
-            _state.Keys.FirstOrDefault(key => key.KeyId == keyId)?.Function ?? "未知";
-        var beginFrame = RongYuanProtocol.Legacy64BeginConfig();
-        var keyFrame = RongYuanProtocol.Legacy64KeyBinding(matrixIndex, target);
-        ValidateSafeSideKeyFrames(
-            keyId,
-            matrixIndex,
-            target,
-            beginFrame,
-            keyFrame);
 
         await _hardwareCommandGate.WaitAsync(ct);
-        M2ProKeyWriteJournal? journal = null;
-        var hardwareAttemptStarted = false;
-        var beginRejectedByDevice = false;
         try
         {
-            if (!IsSideKeyWriteEnabled)
-                throw new NotSupportedException(
-                    "M2 Pro 实验性安全侧键写入已在操作期间关闭。");
-            if (IsSideKeyWriteLocked)
-                throw new InvalidOperationException(
-                    "M2 Pro 安全写入已锁定，本次操作已取消。");
-            if (HasConflictingDriverProcess())
-                throw new IOException(
-                    "检测到 Valkyrie 官方驱动进程正在运行。为避免争抢 HID，尚未发送任何写入帧。");
-            journal = M2ProKeyWriteJournal.Create(
-                Model.Id,
-                keyId,
-                function,
-                previousFunction,
-                target,
-                beginFrame,
-                keyFrame);
-            var activeJournal = journal;
             await Task.Run(() =>
             {
                 ct.ThrowIfCancellationRequested();
-                if (!WaitForCanSend())
-                    throw new IOException("M2 Pro 接收器当前不接受配置，尚未发送按键帧。");
-
-                activeJournal.Advance("begin-sending");
-                ct.ThrowIfCancellationRequested();
-                hardwareAttemptStarted = true;
-                try
-                {
-                    ExchangeLegacy64CommandOnce(
-                        beginFrame,
-                        "begin safe side-key write");
-                }
-                catch (Legacy64CommandRejectedException)
-                {
-                    beginRejectedByDevice = true;
-                    throw;
-                }
-                activeJournal.Advance("begin-acknowledged");
-                Wait(ct, 80);
-
-                ct.ThrowIfCancellationRequested();
-                activeJournal.Advance("frame-sending");
-                ExchangeLegacy64CommandOnce(
-                    keyFrame,
-                    $"safe side-key write {keyId} matrix={matrixIndex}");
-                activeJournal.Advance("frame-acknowledged");
-
-                var status = Poll();
-                if (!status.IsValid)
+                if (HasConflictingDriverProcess())
                     throw new IOException(
-                        "按键 ACK 已通过，但接收器随后未返回有效状态；已按失败锁定。");
+                        "检测到 Valkyrie 官方驱动进程正在运行。请先退出官方驱动，尚未发送任何写入帧。");
+                if (!WaitForCanSend())
+                    throw new IOException("M2 Pro 接收器当前不接受配置，请唤醒鼠标后重试。");
 
-                var keys = _state.Keys.Select(key => key.KeyId == keyId
-                    ? key with { Function = function }
-                    : key).ToList();
+                var matrixBefore = ReadLegacy64KeyMatrix(ct);
+
+                var keyFrame = RongYuanProtocol.Legacy64KeyBinding(matrixIndex, target);
+                ExchangeLegacy64FrameWithAck(
+                    keyFrame,
+                    $"M2 Pro official key frame {keyId} matrix={matrixIndex}",
+                    attempts: 3,
+                    ct);
+
+                // The receiver accepts a key frame without proving that only
+                // the requested slot changed. Read the official configuration
+                // blocks back and verify the whole matrix before reporting
+                // success, so a cross-triggering write can never be hidden.
+                var matrixAfter = ReadLegacy64KeyMatrix(ct);
+                if (!matrixAfter.TryGetValue(matrixIndex, out var verified) ||
+                    !verified.AsSpan().SequenceEqual(target))
+                {
+                    throw new IOException(
+                        $"M2 Pro 按键写入未通过硬件回读校验：槽位 {matrixIndex} " +
+                        $"期望 {Convert.ToHexString(target)}，" +
+                        $"实际 {(matrixAfter.TryGetValue(matrixIndex, out var actual) ? Convert.ToHexString(actual) : "无回读")}。");
+                }
+
+                foreach (var (slot, before) in matrixBefore)
+                {
+                    if (slot == matrixIndex) continue;
+                    if (!matrixAfter.TryGetValue(slot, out var after) ||
+                        !after.AsSpan().SequenceEqual(before))
+                    {
+                        throw new IOException(
+                            $"M2 Pro 按键写入破坏了其他按键：槽位 {slot} 由 " +
+                            $"{Convert.ToHexString(before)} 变为 " +
+                            $"{(matrixAfter.TryGetValue(slot, out var changed) ? Convert.ToHexString(changed) : "无回读")}。");
+                    }
+                }
+
+                var keys = _state.Keys.Select(item => item.KeyId == keyId
+                    ? item with { Function = function }
+                    : item).ToList();
                 _state = _state with { Keys = keys };
                 preferences.KeyBindings[keyId] = function;
                 DevicePreferencesStore.Save(Model.Id, preferences);
-                activeJournal.Advance("completed");
-                try { StateChanged?.Invoke(this, _state); }
-                catch (Exception ex)
-                {
-                    Log($"safe side-key state notification failed: {ex.GetType().Name}: {ex.Message}");
-                }
+                StateChanged?.Invoke(this, _state);
+
                 Log(
-                    $"safe side-key ok id={keyId} matrix={matrixIndex} " +
-                    $"target={Convert.ToHexString(target)} journal={activeJournal.FileName}");
+                    $"M2 Pro official key write verified id={keyId} matrix={matrixIndex} " +
+                    $"target={Convert.ToHexString(target)} unchanged=" +
+                    $"{matrixBefore.Count(pair => pair.Key != matrixIndex)}");
             }, ct);
-            return activeJournal.Path;
         }
-        catch (Exception ex)
+        finally
         {
-            if (journal == null)
-                throw;
-            if (hardwareAttemptStarted && !beginRejectedByDevice)
+            _hardwareCommandGate.Release();
+        }
+    }
+
+    private byte[] ExchangeLegacy64FrameWithAck(
+        byte[] frame,
+        string operation,
+        int attempts,
+        CancellationToken ct)
+    {
+        var lastError = "未收到接收器 ACK。";
+        var requestHex = Convert.ToHexString(frame.AsSpan(0, Math.Min(11, frame.Length)));
+
+        for (var attempt = 1; attempt <= attempts; attempt++)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (!_transport.SetLegacy64Feature(frame))
             {
-                _safeSideKeyWriteFaulted = true;
-                try
-                {
-                    journal.Advance(
-                        "faulted",
-                        $"{ex.GetType().Name}: {ex.Message}");
-                }
-                catch
-                {
-                }
+                lastError =
+                    _transport.LastLegacy64FeatureError ??
+                    "HidD_SetFeature 未返回成功。";
                 Log(
-                    $"safe side-key FAULT id={keyId} matrix={matrixIndex} " +
-                    $"{ex.GetType().Name}: {ex.Message} journal={journal.FileName}");
-                throw new IOException(
-                    "M2 Pro 安全写入未完成，已锁定全部 M2 硬件写入。" +
-                    "请断开接收器并使用官方驱动恢复，详细记录见：" +
-                    journal.Path,
-                    ex);
+                    $"{operation} set-feature failed attempt={attempt}/{attempts} " +
+                    $"request={requestHex} error={lastError}");
             }
-
-            try { journal.Advance("aborted", $"{ex.GetType().Name}: {ex.Message}"); }
-            catch { }
-            Log(
-                $"safe side-key aborted id={keyId} {ex.GetType().Name}: {ex.Message} " +
-                $"journal={journal.FileName}");
-            if (beginRejectedByDevice)
+            else
             {
-                throw new IOException(
-                    "接收器拒绝了配置开始帧；本次未发送按键帧，也未修改侧键映射。" +
-                    "请唤醒鼠标或重新连接接收器后重试。" +
-                    $"详情：{ex.Message}",
-                    ex);
-            }
-            throw;
-        }
-        finally
-        {
-            _hardwareCommandGate.Release();
-        }
-    }
-
-    public bool ResetSideKeyWriteLock()
-    {
-        if (Model.Id != DeviceModel.M2Pro.Id)
-            return false;
-        if (!_hardwareCommandGate.Wait(0))
-            return false;
-        try
-        {
-            if (!M2ProKeyWriteJournal.AbandonUnresolved(
-                    Model.Id,
-                    "用户确认已使用官方驱动恢复并清除安全写入锁。"))
-                return false;
-            _safeSideKeyWriteFaulted = false;
-            return true;
-        }
-        finally
-        {
-            _hardwareCommandGate.Release();
-        }
-    }
-
-    private byte[] ExchangeLegacy64CommandOnce(byte[] frame, string operation)
-    {
-        if (!_transport.ExchangeLegacy64Feature(frame, out var reply))
-        {
-            var detail = _transport.LastLegacy64FeatureError;
-            throw new IOException(
-                string.IsNullOrWhiteSpace(detail)
-                    ? $"{operation} failed: receiver returned no ACK."
-                    : $"{operation} failed: {detail}");
-        }
-        var ackHex = Convert.ToHexString(
-            reply.AsSpan(0, Math.Min(12, reply.Length)));
-        if (!RongYuanProtocol.TryValidateLegacy64CommandAck(
-                frame,
-                reply,
-                out var ackError))
-        {
-            Log(
-                $"{operation} REJECTED request={Convert.ToHexString(frame.AsSpan(0, 11))} " +
-                $"ack={ackHex} error={ackError}");
-            if (RongYuanProtocol.TryGetLegacy64AckStatus(reply, out var status) &&
-                status != 0)
-            {
-                var statusText = status switch
+                for (var poll = 1; poll <= 5; poll++)
                 {
-                    1 or 2 => "接收器忙、休眠或暂未就绪",
-                    _ => $"接收器返回未知状态 {status}",
-                };
-                throw new Legacy64CommandRejectedException(
-                    $"{operation} failed: {statusText}；ACK={ackHex}。",
-                    status);
+                    Wait(ct, 50);
+                    if (!_transport.GetLegacy64Feature(frame, out var reply))
+                    {
+                        lastError =
+                            _transport.LastLegacy64FeatureError ??
+                            "GetFeature 未返回 ACK。";
+                        Log(
+                            $"{operation} get-feature failed attempt={attempt}/{attempts} " +
+                            $"poll={poll}/5 request={requestHex} error={lastError}");
+                        break;
+                    }
+
+                    var ackHex = Convert.ToHexString(
+                        reply.AsSpan(0, Math.Min(12, reply.Length)));
+                    if (RongYuanProtocol.TryValidateLegacy64CommandAck(
+                            frame,
+                            reply,
+                            out var ackError))
+                    {
+                        Log(
+                            $"{operation} accepted attempt={attempt}/{attempts} " +
+                            $"poll={poll}/5 request={requestHex} ack={ackHex}");
+                        return reply;
+                    }
+
+                    lastError = $"{ackError} ACK={ackHex}";
+                    Log(
+                        $"{operation} waiting attempt={attempt}/{attempts} " +
+                        $"poll={poll}/5 request={requestHex} ack={ackHex} reason={ackError}");
+                }
             }
-            throw new IOException($"{operation} failed: {ackError} ACK={ackHex}.");
-        }
-        Log(
-            $"{operation} request={Convert.ToHexString(frame.AsSpan(0, 11))} " +
-            $"ack={ackHex}");
-        return reply;
-    }
 
-    private sealed class Legacy64CommandRejectedException : IOException
-    {
-        public Legacy64CommandRejectedException(string message, byte status)
-            : base(message)
-        {
-            Status = status;
+            if (attempt < attempts)
+                Wait(ct, 100);
         }
 
-        public byte Status { get; }
+        throw new IOException(
+            $"{operation} 失败：按官方流程发送 {attempts} 次仍未收到匹配 ACK。" +
+            $"最后一次结果：{lastError}");
     }
 
-    private static void ValidateSafeSideKeyFrames(
-        string keyId,
-        int matrixIndex,
-        ReadOnlySpan<byte> target,
-        ReadOnlySpan<byte> beginFrame,
-        ReadOnlySpan<byte> keyFrame)
+    /// <summary>
+    /// Reads the M2 Pro key matrix through the official configuration-read
+    /// transaction (<c>03 &lt;sum&gt; 50 00 &lt;type&gt; 4F &lt;probe&gt;</c>).
+    /// <para>
+    /// The vendor driver opens each read group with
+    /// <see cref="RongYuanProtocol.Legacy64BeginConfig"/> and then consumes the
+    /// reply returned by <c>DeviceIoControl(HIDD_SET_FEATURE)</c>. Each read
+    /// returns a 10-byte payload window that overlaps the previous one, so the
+    /// first valid four-byte target in each window anchors the slot offset.
+    /// </para>
+    /// </summary>
+    private Dictionary<int, byte[]> ReadLegacy64KeyMatrix(CancellationToken ct)
     {
-        var expectedMatrixIndex = keyId switch
+        var blocks = new (byte Type, byte Probe)[]
         {
-            "side1" => 4,
-            "side2" => 3,
-            _ => -1,
+            (RongYuanProtocol.Legacy64KeyBlock0Type, 0x00),
+            (RongYuanProtocol.Legacy64KeyBlock1Type, 0x01),
         };
-        if (expectedMatrixIndex < 0 || matrixIndex != expectedMatrixIndex)
-            throw new InvalidOperationException("M2 Pro 安全写入的侧键槽位不匹配。");
-        if (target.Length != 4 || (target[0] & 0x80) != 0)
-            throw new InvalidOperationException("M2 Pro 安全写入目标字节未通过校验。");
-        if (beginFrame.Length < 5 || beginFrame[4] != 0x01)
-            throw new InvalidOperationException("M2 Pro 配置开始帧未通过校验。");
-        if (keyFrame.Length < 11 ||
-            keyFrame[0] != 0x03 ||
-            keyFrame[4] != 0x20 ||
-            keyFrame[6] != matrixIndex * 4)
-            throw new InvalidOperationException("M2 Pro 按键帧头或槽位未通过校验。");
-        for (var index = 0; index < target.Length; index++)
+
+        // Official read groups are opened with the begin-configuration frame.
+        // Its own reply is a short status packet, so it is sent without the
+        // read validator.
+        if (!_transport.SetLegacy64Feature(RongYuanProtocol.Legacy64BeginConfig()))
         {
-            if (keyFrame[7 + index] != target[index])
-                throw new InvalidOperationException("M2 Pro 按键帧目标字节未通过校验。");
+            throw new IOException(
+                "M2 Pro 配置回读未能进入读取事务：" +
+                $"{_transport.LastLegacy64FeatureError ?? "HidD_SetFeature 失败"}");
         }
+        Wait(ct, 60);
+
+        var matrix = new Dictionary<int, byte[]>();
+        var stream = new List<byte>();
+        foreach (var (type, probe) in blocks)
+        {
+            ct.ThrowIfCancellationRequested();
+            var frame = RongYuanProtocol.Legacy64ConfigRead(type, probe);
+            if (!ExchangeLegacy64ConfigFrame(
+                    frame,
+                    $"M2 Pro config read type=0x{type:X2} probe=0x{probe:X2}",
+                    attempts: 3,
+                    ct,
+                    out var reply))
+            {
+                throw new IOException(
+                    $"M2 Pro 配置回读失败：type=0x{type:X2} probe=0x{probe:X2}。");
+            }
+
+            // Reply layout: 03 50 00 0B <type> <probe> <flag> then a 10-byte
+            // configuration window. The window is always the last 10 bytes of
+            // the reply, and consecutive windows tile the matrix stream.
+            if (reply.Length < RongYuanProtocol.Legacy64ConfigWindowLength)
+            {
+                throw new IOException(
+                    $"M2 Pro 配置回读长度不足：收到 {reply.Length} 字节，" +
+                    $"需要至少 {RongYuanProtocol.Legacy64ConfigWindowLength} 字节。");
+            }
+            stream.AddRange(reply[^RongYuanProtocol.Legacy64ConfigWindowLength..]);
+        }
+
+        for (var slot = 0; slot <= 4; slot++)
+        {
+            var start = slot * 4;
+            if (start + 4 > stream.Count)
+                throw new IOException($"M2 Pro 按键矩阵回读不完整：缺少槽位 {slot}。");
+            matrix[slot] = stream.GetRange(start, 4).ToArray();
+        }
+
+        // Slot 0 must still be a mouse action; otherwise the windows are not
+        // aligned and the verification would compare the wrong slots.
+        if (matrix[0][0] != 0x01 || matrix[0][2] != 0x01)
+        {
+            throw new IOException(
+                "M2 Pro 按键矩阵回读未对齐：槽位 0 返回 " +
+                $"{Convert.ToHexString(matrix[0])}，不是鼠标按键目标。");
+        }
+
+        return matrix;
+    }
+
+    private bool ExchangeLegacy64ConfigFrame(
+        byte[] frame,
+        string operation,
+        int attempts,
+        CancellationToken ct,
+        out byte[] reply)
+    {
+        reply = [];
+        var lastError = "未收到回读数据。";
+        var requestHex = Convert.ToHexString(frame.AsSpan(0, Math.Min(11, frame.Length)));
+
+        for (var attempt = 1; attempt <= attempts; attempt++)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (!_transport.SetLegacy64Feature(frame))
+            {
+                lastError =
+                    _transport.LastLegacy64FeatureError ??
+                    "HidD_SetFeature 未返回成功。";
+            }
+            else
+            {
+                for (var poll = 1; poll <= 5; poll++)
+                {
+                    Wait(ct, 40);
+                    if (!_transport.GetLegacy64Feature(frame, out var candidate))
+                    {
+                        lastError =
+                            _transport.LastLegacy64FeatureError ??
+                            "GetFeature 未返回数据。";
+                        continue;
+                    }
+
+                    var hex = Convert.ToHexString(candidate.AsSpan(0, Math.Min(16, candidate.Length)));
+                    if (RongYuanProtocol.TryValidateLegacy64ConfigReadAck(
+                            frame,
+                            candidate,
+                            out var ackError))
+                    {
+                        Log($"{operation} accepted attempt={attempt}/{attempts} poll={poll}/5 " +
+                            $"request={requestHex} reply={hex}");
+                        reply = candidate;
+                        return true;
+                    }
+
+                    lastError = $"{ackError} reply={hex}";
+                }
+            }
+
+            if (attempt < attempts)
+                Wait(ct, 100);
+        }
+
+        Log($"{operation} failed request={requestHex} reason={lastError}");
+        return false;
     }
 
     private static bool HasConflictingDriverProcess()
@@ -1356,17 +1420,6 @@ public sealed class RongYuanProvider :
         {
             return true;
         }
-    }
-
-    private void EnsureM2HardwareWriteAllowed()
-    {
-        if (Model.Id != DeviceModel.M2Pro.Id ||
-            Model.Protocol != "legacy64")
-            return;
-        if (IsSideKeyWriteLocked)
-            throw new InvalidOperationException(
-                "M2 Pro 安全写入已锁定，所有 M2 硬件写入均已阻止。" +
-                "请断开接收器并使用官方驱动恢复，再在“设置”中清除安全锁。");
     }
 
     public Task SetLightAsync(LightState state, CancellationToken ct = default) => Task.CompletedTask;
@@ -1430,7 +1483,6 @@ public sealed class RongYuanProvider :
         IProgress<double>? progress,
         CancellationToken ct)
     {
-        EnsureM2HardwareWriteAllowed();
         var delay = Math.Clamp(frameDelayMs, 0, byte.MaxValue);
         if (Model.Protocol == "legacy64")
         {
@@ -1576,7 +1628,6 @@ public sealed class RongYuanProvider :
         CancellationToken ct) =>
         Task.Run(() =>
         {
-            EnsureM2HardwareWriteAllowed();
             var sent = false;
             for (var attempt = 1; attempt <= 3; attempt++)
             {
@@ -1646,7 +1697,6 @@ public sealed class RongYuanProvider :
         await _hardwareCommandGate.WaitAsync(ct);
         try
         {
-            EnsureM2HardwareWriteAllowed();
             await Task.Run(() =>
             {
                 ct.ThrowIfCancellationRequested();

@@ -126,46 +126,6 @@
                 </StackPanel>
             </Border>
 
-            <TextBlock x:Name="ExperimentalTitle" Text="实验性功能"
-                       Style="{StaticResource SectionTitle}" Visibility="Collapsed" />
-            <Border x:Name="ExperimentalCard"
-                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                    BorderThickness="1" CornerRadius="8" Visibility="Collapsed">
-                <StackPanel>
-                    <Grid Style="{StaticResource Row}" BorderThickness="0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Spacing="2" MaxWidth="680">
-                            <TextBlock Text="M2 Pro 安全侧键写入" Style="{StaticResource RowTitle}" />
-                            <TextBlock Text="仅允许逐个写入前进键或后退键。每次写入会先保存事务记录，只发送一帧并校验 ACK 头部、长度标记、状态与命令回显；任何异常都会锁定全部 M2 硬件写入。应用配置自动切换仍不会写入按键。"
-                                       Style="{StaticResource RowDesc}" />
-                        </StackPanel>
-                        <ToggleSwitch x:Name="M2SafeWriteToggle" Grid.Column="1"
-                                      Toggled="M2SafeWrite_Toggled" />
-                    </Grid>
-                    <Grid Style="{StaticResource Row}">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Spacing="4">
-                            <TextBlock Text="安全写入记录" Style="{StaticResource RowTitle}" />
-                            <TextBlock x:Name="M2SafeWriteStatusText"
-                                       Style="{StaticResource RowDesc}" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-                            <Button Content="打开记录" Click="OpenKeyWriteBackups_Click" />
-                            <Button x:Name="ClearM2SafeWriteLockButton"
-                                    Content="清除安全锁"
-                                    Click="ClearM2SafeWriteLock_Click" />
-                        </StackPanel>
-                    </Grid>
-                </StackPanel>
-            </Border>
-
             <TextBlock Text="配置" Style="{StaticResource SectionTitle}" />
             <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8">
                 <StackPanel>

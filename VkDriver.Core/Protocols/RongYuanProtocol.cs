@@ -336,6 +336,90 @@ public static class RongYuanProtocol
         return f;
     }
 
+    /// <summary>
+    /// Official legacy64 configuration read frame.
+    /// <para>
+    /// Captured verbatim from the vendor driver startup transaction:
+    /// <c>03 &lt;sum&gt; 50 00 &lt;type&gt; 4F &lt;probe&gt;</c>. The vendor driver
+    /// sweeps <c>type</c>/<c>probe</c> pairs and reads the reply that
+    /// <c>DeviceIoControl(HIDD_SET_FEATURE)</c> returns in the same buffer.
+    /// </para>
+    /// </summary>
+    public static byte[] Legacy64ConfigRead(byte type, byte probe)
+    {
+        var f = new byte[ReportLength];
+        f[0] = 0x03;
+        f[2] = 0x50;
+        f[3] = 0x00;
+        f[4] = type;
+        f[5] = 0x4F;
+        f[6] = probe;
+        f[1] = SumBytes(f, 2);
+        return f;
+    }
+
+    /// <summary>
+    /// Configuration read that starts the key-matrix stream at slot 0.
+    /// </summary>
+    public const byte Legacy64KeyBlock0Type = 0x05;
+
+    /// <summary>
+    /// Configuration read that continues the key-matrix stream at slot 2.
+    /// </summary>
+    public const byte Legacy64KeyBlock1Type = 0x06;
+
+    /// <summary>Offset of the configuration payload inside a read reply.</summary>
+    public const int Legacy64ConfigPayloadOffset = 6;
+
+    /// <summary>Number of payload bytes one configuration read returns.</summary>
+    public const int Legacy64ConfigWindowLength = 10;
+
+    /// <summary>
+    /// Validates the reply of a configuration read. A read echoes its
+    /// <c>type</c> in byte 4 and its <c>probe</c> in byte 5, so it cannot use the
+    /// key-write ACK validator.
+    /// </summary>
+    public static bool TryValidateLegacy64ConfigReadAck(
+        ReadOnlySpan<byte> request,
+        ReadOnlySpan<byte> response,
+        out string error)
+    {
+        error = "";
+        if (request.Length < 7)
+        {
+            error = "读取帧长度不足，无法核对 ACK。";
+            return false;
+        }
+        if (response.Length < Legacy64ConfigPayloadOffset + Legacy64ConfigWindowLength)
+        {
+            error = $"回读长度不足：收到 {response.Length} 字节，需要 " +
+                $"{Legacy64ConfigPayloadOffset + Legacy64ConfigWindowLength} 字节。";
+            return false;
+        }
+        if (response[0] != 0x03 || response[1] != 0x50 || response[3] != 0x0B)
+        {
+            error = "回读头部不匹配：" +
+                $"{Convert.ToHexString(response[..Math.Min(6, response.Length)])}。";
+            return false;
+        }
+        if (response[2] != 0)
+        {
+            error = $"接收器返回状态 {response[2]}（忙、休眠或暂未就绪）。";
+            return false;
+        }
+        if (response[4] != request[4])
+        {
+            error = $"回读类型不匹配：期望 0x{request[4]:X2}，实际 0x{response[4]:X2}。";
+            return false;
+        }
+        if (response[5] != request[6])
+        {
+            error = $"回读探针不匹配：期望 0x{request[6]:X2}，实际 0x{response[5]:X2}。";
+            return false;
+        }
+        return true;
+    }
+
     public static bool TryGetLegacy64AckStatus(
         ReadOnlySpan<byte> response,
         out byte status)
@@ -365,10 +449,11 @@ public static class RongYuanProtocol
             error = $"ACK 长度不足：收到 {response.Length} 字节，至少需要 6 字节。";
             return false;
         }
-        if (response[0] != 0x03 || response[1] != 0x50)
+        if (response[0] != 0x03 || response[1] != 0x50 || response[3] != 0x0B)
         {
             error =
-                $"ACK 头不匹配：{Convert.ToHexString(response[..Math.Min(6, response.Length)])}。";
+                $"ACK 头部不匹配：实际 " +
+                $"{Convert.ToHexString(response[..Math.Min(6, response.Length)])}。";
             return false;
         }
         if (response[2] != 0)
@@ -381,17 +466,18 @@ public static class RongYuanProtocol
             };
             return false;
         }
-        if (response[3] != 0x0B)
-        {
-            error = $"ACK 长度标记不匹配：期望 0x0B，实际 0x{response[3]:X2}。";
-            return false;
-        }
-        if (response[4] != request[4] || response[5] != request[5])
+        if (response[4] != request[4])
         {
             error =
-                "ACK 命令回显不匹配：" +
-                $"期望 0x{request[4]:X2} 0x{request[5]:X2}，" +
-                $"实际 0x{response[4]:X2} 0x{response[5]:X2}。";
+                $"ACK 命令类型不匹配：期望 0x{request[4]:X2}，" +
+                $"实际 0x{response[4]:X2}。";
+            return false;
+        }
+        if (response[5] != request[5])
+        {
+            error =
+                $"ACK 子命令不匹配：期望 0x{request[5]:X2}，" +
+                $"实际 0x{response[5]:X2}。";
             return false;
         }
         return true;

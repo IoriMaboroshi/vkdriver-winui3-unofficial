@@ -34,17 +34,6 @@ public interface IScreenClockProvider
     Task SyncScreenClockAsync(CancellationToken ct = default);
 }
 
-public interface IM2ProSideKeyWriter
-{
-    bool IsSideKeyWriteEnabled { get; }
-    bool IsSideKeyWriteLocked { get; }
-    Task<string> WriteSideKeyOnceAsync(
-        string keyId,
-        string function,
-        CancellationToken ct = default);
-    bool ResetSideKeyWriteLock();
-}
-
 /// <summary>Extra surface for Hall-effect (magnetic switch) keyboards.</summary>
 public interface IMagneticKeyboard
 {
